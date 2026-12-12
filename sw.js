@@ -1,11 +1,12 @@
 // Need for SP como app: guarda o jogo no celular (abre sem internet) e pega a versão nova quando tem sinal
-const VERSAO = '1d3dccb656';
+const VERSAO = 'e4a90f58a7';
 const CACHE = 'nfsp-' + VERSAO;
 const EXTRA = 'nfsp-extra';   // fontes e a biblioteca do online: não mudam a cada versão
 const BASE = ['./', 'manifest.webmanifest', 'apple-touch-icon.png', 'icone-192.png', 'icone-512.png', 'favicon-32.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
+  // 'reload': pega da internet mesmo (sem usar a cópia velha que o navegador guarda por 10 min)
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -17,12 +18,16 @@ self.addEventListener('activate', (e) => {
 // o jogo: tenta a internet por até 3 s (pega a versão nova); sem sinal ou sinal ruim, abre a guardada na hora
 async function pagina(e) {
   const c = await caches.open(CACHE);
-  const daRede = fetch(e.request, { cache: 'no-cache' }).then((r) => {
-    if (r && r.ok && r.type === 'basic') c.put('./', r.clone());
+  const guardada = await c.match('./'), marca = (r) => r && (r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length'));
+  const daRede = fetch(e.request, { cache: 'no-cache' }).then(async (r) => {
+    if (r && r.ok && r.type === 'basic') {
+      await c.put('./', r.clone());
+      // abriu a guardada e a da internet é outra: avisa a tela (ela recarrega no menu ou mostra "toque pra atualizar")
+      if (guardada && marca(r) && marca(r) !== marca(guardada)) { const cl = await self.clients.matchAll({ type: 'window' }); for (const x of cl) x.postMessage({ nfsp: 'nova' }); }
+    }
     return r;
   });
   e.waitUntil(daRede.catch(() => null));   // mesmo se abrir a guardada, termina de baixar a nova pra próxima vez
-  const guardada = await c.match('./');
   if (!guardada) return daRede;
   const tempo = new Promise((ok) => setTimeout(() => ok(null), 3000));
   try { const r = await Promise.race([daRede, tempo]); return r && r.ok ? r : guardada; } catch (er) { return guardada; }

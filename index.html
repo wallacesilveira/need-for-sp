@@ -15246,5 +15246,23 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
 })();
 </script>
 
-<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<script>(() => {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  let tinha = !!navigator.serviceWorker.controller, aviso = null;
+  const correndo = () => { try { return typeof estado !== 'undefined' && (estado === 'jogando' || estado === 'contagem' || estado === 'pausado'); } catch (e) { return false; } };
+  const atualizar = () => {
+    if (!correndo()) { location.reload(); return; }
+    if (aviso) return;
+    aviso = document.createElement('button'); aviso.type = 'button'; aviso.textContent = 'Versão nova do jogo! Toque pra atualizar';
+    aviso.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:99999;padding:10px 14px;border:0;border-radius:10px;background:#F4C64E;color:#1a1a1a;font:700 14px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45)';
+    aviso.addEventListener('click', () => location.reload()); document.body.appendChild(aviso);
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha) atualizar(); tinha = true; });
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.nfsp === 'nova') atualizar(); });
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const checar = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checar(); });
+    setInterval(checar, 10 * 60 * 1000);
+  }).catch(() => {}));
+})();</script>
 </body></html>
