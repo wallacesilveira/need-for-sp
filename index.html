@@ -551,7 +551,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
         <span id="btAcel" class="pedal acel">ACELERA</span>
       </div>
       <div id="embWrap" class="emb-wrap" hidden aria-hidden="true"><span class="emb-trilho"><i class="emb-ponto"></i></span><span id="embPe" class="emb-pe"><b>EMB</b></span></div>
-      <div id="cambioH" class="cambio-h" hidden aria-hidden="true"><svg viewBox="0 0 108 108" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="7" stroke-linecap="round"><path d="M12 54H84M12 54V18M36 18V90M60 18V90M84 18V90"/></g><g fill="rgba(240,236,226,0.85)" font-family="'Pixelify Sans','Courier New',monospace" font-weight="700" font-size="12" text-anchor="middle"><text x="12" y="11">R</text><text x="36" y="11">1</text><text x="60" y="11">3</text><text x="84" y="11">5</text><text x="36" y="105">2</text><text x="60" y="105">4</text><text x="84" y="105">6</text></g></svg><span id="cambioBola" class="cambio-bola"></span></div>
+      <div id="cambioH" class="cambio-h" hidden aria-hidden="true"><svg viewBox="0 0 108 108" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="7" stroke-linecap="round"><path d="M12 54H84M12 54V18M36 18V90M60 18V90M84 18V90"/></g><g fill="rgba(240,236,226,0.85)" font-family="'Pixelify Sans','Courier New',monospace" font-weight="700" font-size="12" text-anchor="middle"><text x="12" y="11" data-g="-1">R</text><text x="36" y="11" data-g="1">1</text><text x="60" y="11" data-g="3">3</text><text x="84" y="11" data-g="5">5</text><text x="36" y="105" data-g="2">2</text><text x="60" y="105" data-g="4">4</text><text x="84" y="105" data-g="6">6</text></g></svg><span id="cambioBola" class="cambio-bola"></span></div>
       <div id="cambioSeq" class="cambio-seq" hidden aria-hidden="true"><span id="btMarchaMais" class="cseq">+</span><span id="btMarchaMenos" class="cseq">−</span><b id="cambioSeqM">N</b></div>
     </div>
     <button id="btPartida" class="bt-partida" type="button" hidden>PARTIDA</button>
@@ -703,6 +703,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
         <button id="dirSetas" class="modo-op" type="button" role="radio" aria-checked="true">Setas</button>
         <button id="dirVolante" class="modo-op" type="button" role="radio" aria-checked="false">Volante</button>
       </div>
+      <span class="ajuste-rot">Ajuda pra trocar de faixa</span>
+      <div class="modo" role="radiogroup" aria-label="Ajuda pra trocar de faixa">
+        <button id="afDes" class="modo-op" type="button" role="radio" aria-checked="true">Desligada</button>
+        <button id="afLig" class="modo-op" type="button" role="radio" aria-checked="false">Ligada</button>
+      </div>
+      <small>Ligada: um toque rápido na seta muda uma faixa e o carro fica no meio dela. Segurando a seta, vira como sempre. Só no modo Setas.</small>
       <span class="ajuste-rot">Lado da direção</span>
       <div class="modo" role="radiogroup" aria-label="Lado da direção">
         <button id="ladoEsq" class="modo-op" type="button" role="radio" aria-checked="true">Esquerda</button>
@@ -720,8 +726,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
           <button id="alavH" class="modo-op" type="button" role="radio" aria-checked="true">Em H</button>
           <button id="alavSeq" class="modo-op" type="button" role="radio" aria-checked="false">+ e −</button>
         </div>
+        <div id="cbAjudaHBox">
+          <span class="ajuste-rot">Ajuda no câmbio H</span>
+          <div class="modo" role="radiogroup" aria-label="Ajuda no câmbio H">
+            <button id="ahLig" class="modo-op" type="button" role="radio" aria-checked="true">Ligada</button>
+            <button id="ahDes" class="modo-op" type="button" role="radio" aria-checked="false">Desligada</button>
+          </div>
+          <small>Ligada: a bola anda menos que o dedo e vai pra marcha mais provável (da 2ª pra 3ª não cai na 5ª). O número acende antes de engatar.</small>
+        </div>
         <small>Segure a embreagem (do lado da direção), passe a marcha e solte devagar acelerando. Arrastando o pedal pra cima você acha o ponto. Soltou rápido com pouco giro, o motor morre.</small>
       </div>
+      <span class="ajuste-rot">Transparência dos botões</span>
+      <div class="op-previa" aria-hidden="true"><span class="op-bt"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg></span><span class="op-bt"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg></span><span class="op-bt op-pedal">ACELERA</span></div>
+      <label class="som-vol" for="opBotoes">Transparência <output id="opBotoesTxt">40%</output></label>
+      <input id="opBotoes" type="range" min="0" max="80" step="5" value="40">
+      <small>0% = como era antes. Enquanto aperta, o botão acende mais.</small>
     </div>
     <div id="listaAjustes"></div>
     <label class="ajuste-check"><input id="aj-fps" type="checkbox"> Mostrar quadros por segundo</label>
@@ -10929,6 +10948,30 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
 .bt-partida:active { transform: translate(-50%, -46%); box-shadow: 0 1px 0 #8a6a14; }
 .bt-partida.girando { background: #d9d4c4; animation: arranhou 0.12s linear infinite; }
 .dica-manual { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 6; pointer-events: none; padding: 8px 14px; border-radius: 9px; background: rgba(14, 14, 18, 0.8); border: 1.5px solid rgba(217, 178, 58, 0.75); color: #F4C64E; font: 700 13px 'Pixelify Sans', 'Courier New', monospace; text-align: center; max-width: 86vw; line-height: 1.35; }
+/* ===== v96: transparência dos botões (--opB: 1 = como era), número da marcha acende, prévia nos ajustes ===== */
+:root { --opB: 0.6; }
+body #hud.p3hud .bt-seta { opacity: calc(0.8 * var(--opB, 1)); }
+body #hud.p3hud .bt-seta.ativo { opacity: calc(0.8 * min(1, var(--opB, 1) + 0.35)); }
+body #hud.p3hud .pedal.acel, body #hud.p3hud .pedal.freio { opacity: calc(0.88 * var(--opB, 1)); }
+body #hud.p3hud .pedal.acel.ativo, body #hud.p3hud .pedal.freio.ativo { opacity: calc(0.88 * min(1, var(--opB, 1) + 0.35)); }
+body #hud.p3hud .pedal.re.visivel { opacity: calc(0.8 * var(--opB, 1)); }
+body #hud.p3hud .pedal.re.visivel.ativo { opacity: calc(0.8 * min(1, var(--opB, 1) + 0.35)); }
+body #hud #btBuzina { opacity: calc(0.8 * var(--opB, 1)); }
+body #hud #btBuzina.ativo { opacity: calc(0.8 * min(1, var(--opB, 1) + 0.35)); }
+body #hud #btAuto { opacity: calc(0.5 * var(--opB, 1)); }
+body #hud #btAuto.ligado { opacity: calc(0.85 * var(--opB, 1)); }
+body #hud .volante { opacity: calc(0.92 * var(--opB, 1)); }
+body #hud.p3hud .cambio-h, body #hud.p3hud .emb-wrap, body #hud.p3hud .cambio-seq { opacity: var(--opB, 1); }
+body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(1, calc(var(--opB, 1) + 0.35)); }
+.cambio-h svg text.col { fill: #F4C64E; fill-opacity: 0.75; }
+.cambio-h svg text.alvo { fill: #FFE48A; font-size: 15px; }
+.op-previa { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 6px 0 8px; padding: 14px 10px; border-radius: 10px;
+  background: linear-gradient(90deg, transparent calc(50% - 2px), rgba(244, 198, 78, 0.85) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)) 0 0 / 100% 22px,
+              linear-gradient(90deg, #6b6e74 0 3px, transparent 3px calc(100% - 3px), #6b6e74 calc(100% - 3px)), repeating-linear-gradient(0deg, #3b3d42 0 3px, #36383d 3px 6px); }
+.op-bt { position: relative; width: 54px; height: 48px; display: grid; place-items: center; color: #D9D9D6; background: #232428; box-shadow: inset 0 0 0 2px #5b5d63; opacity: calc(0.8 * var(--opB, 1));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
+.op-bt svg { width: 24px; height: 24px; }
+.op-bt.op-pedal { width: 64px; color: #F4C64E; background: #4a3d14; box-shadow: inset 0 0 0 2px #D9B23A; font: 800 10px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.05em; opacity: calc(0.88 * var(--opB, 1)); }
 #btAuto { position: absolute; z-index: 6; pointer-events: auto; width: 46px; height: 22px; padding: 0; border: 0; background: #5b5d63; opacity: 0.5; color: #C9C6BE; display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent;
   clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
 #btAuto::before { content: ''; position: absolute; inset: 1px; background: #232428; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
@@ -12021,7 +12064,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     vMult = 1; escuro = 0; linhas = []; forcaLinhas = 0;
     lugarAtual = 0; chegou = false; nCheg = 0; atualizarProx();
     estat = { raspoes: 0, vMax: 0, chegadaT: 0 };
-    car.vel = 0; car.vLat = 0; car.bico = 0; car.psi = car.pS = car.pC = 0; car.parado = false; direcao.valor = 0; cambio.marcha = 1; cambio.troca = 0; cambio.rpm = MARCHA_LENTA; cambio.evento = null; volanteMostrado = 99; tutPasso = 0; tutT = 0; tutMexeu = false;
+    car.vel = 0; car.vLat = 0; car.bico = 0; car.psi = car.pS = car.pC = 0; car.parado = false; direcao.valor = 0; direcao.faixaAlvo = null; cambio.marcha = 1; cambio.troca = 0; cambio.rpm = MARCHA_LENTA; cambio.evento = null; volanteMostrado = 99; tutPasso = 0; tutT = 0; tutMexeu = false;
     trafego = novoTrafego(); causaBatida = null;
     if (P3.cambioManual) P3.cambioManual.reset();
     transito = [];
@@ -12038,7 +12081,8 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   let semFim = store.get('drift_semfim', false) === true;
   if (!['pedais', 'tela', 'alterna'].includes(modo)) modo = 'pedais';
   // Modo pedais: acelerador e freio de um lado, direção (setas ou volante) do outro
-  const direcao = { tipo: store.get('drift_direcao', 'setas') === 'volante' ? 'volante' : 'setas', lado: store.get('drift_lado_direcao', 'esq') === 'dir' ? 'dir' : 'esq', valor: 0, alvo: 0 };
+  const direcao = { tipo: store.get('drift_direcao', 'setas') === 'volante' ? 'volante' : 'setas', lado: store.get('drift_lado_direcao', 'esq') === 'dir' ? 'dir' : 'esq', valor: 0, alvo: 0,
+    ajudaFaixa: store.get('drift_ajuda_faixa', false) === true, faixaAlvo: null, manual: false, teclaTap: { '-1': 0, 1: 0 } };
   const pedal = { acel: false, freio: false, re: false };
   let mostrandoRe = false;
   const teclas = { acel: false, freio: false, re: false, esq: false, dir: false, emb: false };
@@ -12089,13 +12133,51 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   }
   P3.atualizarPedais = atualizarPedais;
   function atualizarDirecao() {
-    let alvo = 0;
-    for (const v of toquesDir.values()) alvo = v.valor;
-    if (teclas.esq !== teclas.dir) alvo = teclas.esq ? -1 : 1;
-    direcao.alvo = alvo;
-    $('btEsq').classList.toggle('ativo', alvo < -0.1);
-    $('btDir').classList.toggle('ativo', alvo > 0.1);
+    // com a ajuda de faixa: o toque rápido (ainda dentro dos primeiros ms) não vira o volante; quem vira é a ajuda
+    let alvo = 0, aceso = 0;
+    const af = direcao.ajudaFaixa && direcao.tipo === 'setas';
+    for (const v of toquesDir.values()) { aceso = v.valor; if (!(af && v.tap)) alvo = v.valor; }
+    if (teclas.esq !== teclas.dir) { const lt = teclas.esq ? -1 : 1; aceso = lt; if (!(af && direcao.teclaTap[lt])) alvo = lt; }
+    direcao.manual = alvo !== 0;
+    if (direcao.manual) direcao.faixaAlvo = null;          // segurou: dirige na mão, a ajuda solta
+    if (direcao.manual || direcao.faixaAlvo === null) direcao.alvo = alvo;
+    $('btEsq').classList.toggle('ativo', aceso < -0.1);
+    $('btDir').classList.toggle('ativo', aceso > 0.1);
   }
+  const TOQUE_FAIXA_MS = 230;   // até aqui é toque (muda de faixa); passou disso segurando, vira na mão
+  const latCarro = (p) => (car.x - p.x) * Math.cos(p.th) + (car.y - p.y) * Math.sin(p.th);
+  function faixaBoa(p, f) {
+    // a faixa acaba logo ali na frente: vai pra de dentro
+    const pf = P.pts[idxEm(P, p.s + Math.max(220, car.vel || 0))] || p;
+    f = Math.max(-FAIXA_MAX, Math.min(FAIXA_MAX, f));
+    while (f !== 0 && (!faixaLivre(p, f) || !faixaLivre(pf, f))) f -= Math.sign(f);
+    return f;
+  }
+  function tocarFaixa(lado) {
+    const p = P.pts[car.idx]; if (!p) return;
+    const esp = p.w * 0.4, lat = latCarro(p);
+    let f = null;
+    if (direcao.faixaAlvo !== null) f = direcao.faixaAlvo + lado;          // já trocando: mais uma (ou volta)
+    else {
+      // a próxima faixa pro lado do toque (se já está quase nela, a seguinte)
+      for (const g of FAIXAS) { const d = lado * (faixaLat(p, g) - lat); if (d > esp * 0.3 && (f === null || d < lado * (faixaLat(p, f) - lat))) f = g; }
+      if (f === null) f = Math.round(lat / esp);                           // já na beirada: fica no meio da faixa dela
+    }
+    direcao.faixaAlvo = faixaBoa(p, f);
+  }
+  // o "motorista" da ajuda: vai pro meio da faixa escolhida sem passar do ponto e segura lá (inclusive na curva)
+  function volanteDaFaixa() {
+    const p = P.pts[car.idx];
+    const f = direcao.faixaAlvo = faixaBoa(p, direcao.faixaAlvo);
+    const esp = p.w * 0.4, v = Math.max(60, car.vel || 0);
+    const aderencia = (cfg.latMax || 300) / 300, kv = Math.min(1, v / 1250), psiMax = (0.34 - 0.17 * kv) * aderencia;
+    const e = faixaLat(p, f) - (latCarro(p) + v * Math.sin(car.psi || 0) * 0.08);
+    const vMax = Math.min(v * Math.sin(psiMax * 0.92), esp / 0.3);
+    const vd = Math.max(-vMax, Math.min(vMax, e * 4.5));
+    const psiD = Math.asin(Math.max(-0.95, Math.min(0.95, vd / v)));
+    return Math.max(-1, Math.min(1, (psiD - (car.pC || 0)) / psiMax));
+  }
+  P3.ajudaFaixa = direcao;
   const jogandoPedais = () => modo === 'pedais' && (estado === 'jogando' || estado === 'contagem');
   const zonaP = $('zonaPedais'), zonaD = $('zonaDirecao');
   // distância do dedo até a borda de um botão (0 = em cima dele)
@@ -12176,6 +12258,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       const t0 = { x: e.clientX, valor: 0, roda };
       if (roda) { const V = P3.volanteCab; t0.aAnt = Math.atan2(e.clientY - V.y, e.clientX - V.x); t0.giro = (direcao.valor || 0) * GIRO_MAX; t0.valor = t0.giro / GIRO_MAX; }
       else t0.valor = valorDirecao(e, t0);
+      if (!roda && direcao.ajudaFaixa && direcao.tipo === 'setas') { t0.tap = performance.now(); t0.ladoTap = t0.valor < 0 ? -1 : 1; tocarFaixa(t0.ladoTap); }
       toquesDir.set(e.pointerId, t0);
       ultimoToque = relogio;
       atualizarDirecao();
@@ -12188,7 +12271,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   // movimento e fim do dedo: ouvidos na CAPTURA da janela, antes de qualquer elemento (um botão que engole o pointerup não deixa mais pedal/embreagem presos)
   window.addEventListener('pointermove', (e) => {
     const t0 = toquesDir.get(e.pointerId);
-    if (t0) { t0.valor = valorDirecao(e, t0); atualizarDirecao(); }
+    if (t0) { t0.valor = valorDirecao(e, t0); if (t0.tap && Math.sign(t0.valor) !== t0.ladoTap) t0.tap = 0; atualizarDirecao(); }
     if (P3.moveExtra) P3.moveExtra(e);
   }, true);
   const fimDir = (e) => { if (toquesDir.delete(e.pointerId)) atualizarDirecao(); };
@@ -12199,6 +12282,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       if ((!k && e.code !== 'Space') || !podeAPertar()) return;
       if (estado === 'menu') { if (ehControle(document.activeElement || document.body)) return; e.preventDefault(); comecar(); return; }
       e.preventDefault();
+      if ((k === 'esq' || k === 'dir') && !teclas[k] && direcao.ajudaFaixa && direcao.tipo === 'setas' && estado !== 'menu') { const lt = k === 'esq' ? -1 : 1; direcao.teclaTap[lt] = performance.now(); tocarFaixa(lt); }
       if (k) { teclas[k] = true; atualizarPedais(); atualizarDirecao(); }
       return;
     }
@@ -12209,7 +12293,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     apertar('k' + e.code, TECLAS[e.code]);
   });
   window.addEventListener('keyup', (e) => {
-    if (MAPA[e.code]) { teclas[MAPA[e.code]] = false; atualizarPedais(); atualizarDirecao(); }
+    if (MAPA[e.code]) { teclas[MAPA[e.code]] = false; if (MAPA[e.code] === 'esq') direcao.teclaTap[-1] = 0; if (MAPA[e.code] === 'dir') direcao.teclaTap[1] = 0; atualizarPedais(); atualizarDirecao(); }
     if (e.code in TECLAS) largar('k' + e.code);
   });
   const soltarTudo = () => {
@@ -12217,6 +12301,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     toquesPedal.clear(); toquesDir.clear();
     if (P3.soltarExtra) P3.soltarExtra();
     for (const k in teclas) teclas[k] = false;
+    direcao.teclaTap[-1] = direcao.teclaTap[1] = 0;
     atualizarPedais(); atualizarDirecao();
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { soltarTudo(); pausar(); som.pausar(true); } else if (estado !== 'pausado') som.pausar(false); });
@@ -12450,7 +12535,47 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   // ---- toques: embreagem, alavanca em H, + e − (vêm do roteador de toques) ----
   P3.controlesExtra = () => !man.ativo || modo !== 'pedais' ? [] : [['embWrap', 'emb']].concat(man.seq ? [['btMarchaMais', 'mais'], ['btMarchaMenos', 'menos']] : [['cambioH', 'alav']]);
   const PASSO_H = { x: 24, y: 36 };
+  // ---- ajuda no H: o dedo anda 30 px por coluna (a bola continua no desenho de 24) e cada coluna tem um "peso":
+  //      marchas vizinhas da que você saiu puxam a bola; as que passariam do corte e as puladas empurram (fronteira até 0,55 coluna pro lado delas)
+  man.ajudaH = store.get('drift_ajuda_h', true) !== false;
+  const PASSO_DEDO = { x: 30, y: 38 };
+  const marchaIdeal = (kmh) => { for (let g = 1; g <= 6; g++) if (kmh <= MARCHAS[g] * 0.9) return g; return 6; };
+  function pesosColunas() {
+    // peso de cada coluna pra quem SOBE (R 1 3 5) e pra quem DESCE (2 4 6): vizinha da atual pesa mais
+    // a que passaria do corte não conta; a pulada (2ª pra 5ª) pesa pouco
+    const g0 = man.marcha, kmh = Math.max(0, (car.vel || 0) * 0.2), gi = marchaIdeal(kmh);
+    const peso = (g) => {
+      if (g === -1) return kmh < 6 ? (g0 <= 2 ? 1.5 : 0.5) : 0;
+      if (g !== g0 && kmh > MARCHAS[g] * 1.02) return 0;
+      if (g0 <= 0) return g === gi ? 2.4 : g === gi + 1 ? 1.6 : 0.5;
+      if (g === g0) return 1;
+      return Math.abs(g - g0) === 1 ? 2 : 0.5;
+    };
+    return { cima: { '-2': peso(-1), '-1': peso(1), 0: peso(3), 1: peso(5) }, baixo: { '-2': -9, '-1': peso(2), 0: peso(4), 1: peso(6) } };
+  }
+  function colunaAjudada(ax, w) {
+    for (let c = -2; c < 1; c++) if (ax < c + 0.5 + 0.55 * Math.max(-1, Math.min(1, (w[c] - w[c + 1]) / 1.5))) return c;
+    return 1;
+  }
+  function moverAlavancaAjuda(dx, dy) {
+    const ini = man.alavIni, ax = ini[0] + dx / PASSO_DEDO.x, ay = ini[1] + dy / PASSO_DEDO.y, TRILHO = 0.14;
+    const ENTRA = 0.55;     // a bola fica no ponto morto até o dedo passar bem dele: a coluna é escolhida com o gesto quase completo
+    let [kx, ky] = man.alav;
+    // dentro da marcha: só sobe/desce. Se o dedo pulou o ponto morto num movimento só, passa pelo trilho antes (não vai direto da 2ª pra 1ª)
+    if (Math.abs(ky) > TRILHO && Math.abs(ay) > TRILHO && Math.sign(ay) === Math.sign(ky)) ky = Math.max(-1, Math.min(kx === -2 ? 0 : 1, ay));
+    else {
+      const sobe = ay < -0.02 || (ay <= 0.02 && ini[1] >= 0);   // no meio do trilho: vale pra onde está indo
+      const col = colunaAjudada(ax, sobe ? ini.pesos.cima : ini.pesos.baixo);
+      if (Math.abs(ay) > ENTRA && !(col === -2 && ay > 0)) { kx = col; ky = Math.max(-1, Math.min(col === -2 ? 0 : 1, ay)); }
+      else { kx = Math.max(-2, Math.min(1, col + Math.max(-0.22, Math.min(0.22, (ax - col) * 0.35)))); ky = Math.max(-TRILHO, Math.min(TRILHO, ay)); }
+    }
+    const nova = marchaDaPos(kx, ky);
+    if (nova !== man.marcha) { if (nova === 0) engatar(0); else if (!engatar(nova)) ky = Math.sign(ky) * 0.55; }
+    man.alav = [kx, ky];
+  }
+  P3.moverAlavanca = (dx, dy) => moverAlavanca(dx, dy);
   function moverAlavanca(dx, dy) {
+    if (man.ajudaH) return moverAlavancaAjuda(dx, dy);
     // a bola só anda pelo H: no trilho do meio vai pros lados; pra entrar numa marcha tem que estar na frente dela
     const ax = man.alavIni[0] + dx / PASSO_H.x, ay = man.alavIni[1] + dy / PASSO_H.y, TRILHO = 0.14;
     let [kx, ky] = man.alav;
@@ -12468,7 +12593,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   }
   P3.toqueExtra = (e, id, tipo) => {
     if (tipo === 'emb') { man.dedoEmb = e.pointerId; man.embY0 = e.clientY; man.embAlvo = 1; }
-    else if (tipo === 'alav') { man.dedoAlav = e.pointerId; man.alavIni = man.alav.slice(); man.alavIni.x0 = e.clientX; man.alavIni.y0 = e.clientY; }
+    else if (tipo === 'alav') { man.dedoAlav = e.pointerId; man.alavIni = man.alav.slice(); man.alavIni.x0 = e.clientX; man.alavIni.y0 = e.clientY; man.alavIni.pesos = pesosColunas(); }
     else if (tipo === 'mais' || tipo === 'menos') {
       // sequencial: R, N, 1, 2 ... 6
       const ordem = [-1, 0, 1, 2, 3, 4, 5, 6], i = ordem.indexOf(man.marcha), j = Math.max(0, Math.min(ordem.length - 1, i + (tipo === 'mais' ? 1 : -1)));
@@ -12504,6 +12629,9 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     if (!man.dedoAlav) { const alvo = posMarcha(man.marcha); man.alav[0] += (alvo[0] - man.alav[0]) * Math.min(1, dt * 18); man.alav[1] += (alvo[1] - man.alav[1]) * Math.min(1, dt * 18); }
     set('cambioBola', 'p', man.alav[0].toFixed(2) + ',' + man.alav[1].toFixed(2), () => { const b = $('cambioBola'); b.style.left = (60 + man.alav[0] * PASSO_H.x) + 'px'; b.style.top = (54 + man.alav[1] * PASSO_H.y) + 'px'; });
     set('cambioH', 'a', man.dedoAlav !== null, (v) => { $('cambioH').classList.toggle('ativo', v); });
+    let gAlvo = '';
+    if (man.dedoAlav !== null && !man.seq) { const c = Math.round(man.alav[0]), y = man.alav[1]; gAlvo = Math.abs(y) > 0.14 ? String(c === -2 ? -1 : c * 2 + 3 + (y > 0 ? 1 : 0)) : 'c' + c; }
+    set('cambioH', 'g', gAlvo, (v) => { for (const el of $('cambioH').querySelectorAll('text[data-g]')) { const g = +el.dataset.g, c = g === -1 ? -2 : Math.floor((g - 1) / 2) - 1; el.classList.toggle('alvo', v === String(g)); el.classList.toggle('col', v === 'c' + c); } });
     set('cambioSeqM', 't', man.rotulo(), (v) => { $('cambioSeqM').textContent = v; });
     const jog = estado === 'jogando' || estado === 'contagem';
     set('btPartida', 'h', !(jog && man.morto), (v) => { $('btPartida').hidden = v; });
@@ -12534,6 +12662,9 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     $('cbAlavancaBox').hidden = !man.ativo;
     $('alavH').setAttribute('aria-checked', String(!man.seq));
     $('alavSeq').setAttribute('aria-checked', String(man.seq));
+    $('cbAjudaHBox').hidden = man.seq;
+    $('ahLig').setAttribute('aria-checked', String(man.ajudaH));
+    $('ahDes').setAttribute('aria-checked', String(!man.ajudaH));
     if (man.ativo) $('btRe').classList.remove('visivel');
     if (P3.posicionarHud) P3.posicionarHud();
   }
@@ -12550,6 +12681,8 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
   });
   $('alavH').addEventListener('click', () => { man.seq = false; store.set('drift_alavanca', 'h'); aplicarCambio(); });
   $('alavSeq').addEventListener('click', () => { man.seq = true; store.set('drift_alavanca', 'seq'); aplicarCambio(); });
+  $('ahLig').addEventListener('click', () => { man.ajudaH = true; store.set('drift_ajuda_h', true); aplicarCambio(); });
+  $('ahDes').addEventListener('click', () => { man.ajudaH = false; store.set('drift_ajuda_h', false); aplicarCambio(); });
   aplicarCambio();
   let kmhBatida = 0;
   function bater(causa) {
@@ -12744,9 +12877,23 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       if (reVis !== mostrandoRe) { mostrandoRe = reVis; $('btRe').classList.toggle('visivel', reVis); }
       if (direcao.tipo === 'volante') direcao.valor += (direcao.alvo - direcao.valor) * Math.min(1, 8 * h);
       else {
+        if (direcao.ajudaFaixa) {
+          // toque que passou do tempo segurando: vira dirigir na mão
+          const agora = performance.now(); let virou = false;
+          for (const tq of toquesDir.values()) if (tq.tap && agora - tq.tap > TOQUE_FAIXA_MS) { tq.tap = 0; virou = true; }
+          for (const lt of [-1, 1]) if (direcao.teclaTap[lt] && agora - direcao.teclaTap[lt] > TOQUE_FAIXA_MS) { direcao.teclaTap[lt] = 0; virou = true; }
+          if (virou) atualizarDirecao();
+        } else direcao.faixaAlvo = null;
+        if (direcao.faixaAlvo !== null && !direcao.manual && car.vel > 0) {
+          direcao.alvo = volanteDaFaixa();
+          const passoA = 12 * h;
+          direcao.valor += Math.max(-passoA, Math.min(passoA, direcao.alvo - direcao.valor));
+        } else {
+        if (direcao.faixaAlvo !== null && !direcao.manual) direcao.alvo = 0;
         // seta: segurando vai pro lado; soltou, para de ir pro lado na hora
         const passo = (direcao.alvo === 0 ? 5 : direcao.alvo * direcao.valor < 0 ? 8 : 4.2) * h;   // volante: entra progressivo, volta ao centro aos poucos
         direcao.valor += Math.max(-passo, Math.min(passo, direcao.alvo - direcao.valor));
+        }
       }
       passoFisicaPedais(car, cfg, direcao.valor, car.vel, h, P);
       vMult = 1 + Math.max(0, car.vel - 700) / 900;
@@ -12952,6 +13099,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       car.x += rx * sg * d; car.y += ry * sg * d;
       vei.lat -= sg * Math.min(12, d * 0.6);
       car.vLat = sg * 120; direcao.valor = 0;
+      if (direcao.faixaAlvo !== null) { const pq = P.pts[car.idx], esq = pq.w * 0.4; let fv = null; for (const g of FAIXAS) if (sg * (faixaLat(pq, g) - vei.lat) > esq * 0.5 && (fv === null || Math.abs(faixaLat(pq, g) - mc.lat) < Math.abs(faixaLat(pq, fv) - mc.lat))) fv = g; direcao.faixaAlvo = fv === null ? null : faixaBoa(pq, fv); }
       car.vel *= 0.86;
     } else if (dS < 0) {
       // bateu na traseira dele: fica atrás, na velocidade dele
@@ -14925,6 +15073,21 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     }
     $('aj-fps').checked = mostrarFps;
   }
+  function aplicarAjudaFaixa() {
+    $('afDes').setAttribute('aria-checked', String(!direcao.ajudaFaixa));
+    $('afLig').setAttribute('aria-checked', String(direcao.ajudaFaixa));
+  }
+  $('afDes').addEventListener('click', () => { direcao.ajudaFaixa = false; direcao.faixaAlvo = null; store.set('drift_ajuda_faixa', false); aplicarAjudaFaixa(); });
+  $('afLig').addEventListener('click', () => { direcao.ajudaFaixa = true; store.set('drift_ajuda_faixa', true); aplicarAjudaFaixa(); });
+  aplicarAjudaFaixa();
+  function aplicarTransp(v) {
+    v = Math.max(0, Math.min(80, Math.round(+v || 0)));
+    document.documentElement.style.setProperty('--opB', String(1 - v / 100));
+    $('opBotoes').value = v; $('opBotoesTxt').textContent = v + '%';
+    return v;
+  }
+  aplicarTransp(store.get('drift_transp_botoes', 40));
+  $('opBotoes').addEventListener('input', (e) => store.set('drift_transp_botoes', aplicarTransp(e.target.value)));
   function salvarAjustes() {
     const o = {};
     for (const a of AJUSTES) o[a.k] = cfg[a.k];
@@ -15079,7 +15242,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     const aj = $('ajustes');
     const cabAj = cabecalho(aj, 'btFecharAjustes', 'Fechar ajustes');
     const ABAS = [['jogo', 'Jogo'], ['controles', 'Controles'], ['visual', 'Visual'], ['som', 'Som']];
-    const QUAL = { 'Modo de jogo': 'jogo', 'Direção': 'controles', 'Lado da direção': 'controles', 'Câmbio': 'controles', 'Visual': 'visual', 'Horário': 'visual', 'Câmera': 'visual', 'Som': 'som' };
+    const QUAL = { 'Modo de jogo': 'jogo', 'Direção': 'controles', 'Ajuda pra trocar de faixa': 'controles', 'Lado da direção': 'controles', 'Câmbio': 'controles', 'Transparência dos botões': 'controles', 'Visual': 'visual', 'Horário': 'visual', 'Câmera': 'visual', 'Som': 'som' };
     const paineis = {};
     const abasEl = document.createElement('div'); abasEl.className = 'aj-abas'; abasEl.setAttribute('role', 'tablist'); abasEl.setAttribute('aria-label', 'Assuntos dos ajustes');
     const acoes = aj.querySelector('.folha-acoes');
