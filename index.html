@@ -10796,7 +10796,8 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         }
         const [wx, wy] = punhoDaMao(M, hx, hy, ang, lado);
         const len = Math.hypot(wx - ox2, wy - oy2) || 1, ang0 = Math.atan2(wy - oy2, wx - ox2);
-        const qx = (ox2 + wx) / 2 + Math.sin(ang0) * lado * len * 0.1, qy = (oy2 + wy) / 2 - Math.cos(ang0) * lado * len * 0.1;
+        // cotovelo pra FORA, como braço de verdade segurando o volante: ( ) e não )(
+        const qx = (ox2 + wx) / 2 - Math.sin(ang0) * lado * len * 0.2, qy = (oy2 + wy) / 2 + Math.cos(ang0) * lado * len * 0.2;
         const N = 14, E = [], D = [], pts = [], wPunho = M.k * 4.4;
         for (let i = 0; i <= N; i++) {
           const t = i / N, u = 1 - t, x = u * u * ox2 + 2 * u * t * qx + t * t * wx, y = u * u * oy2 + 2 * u * t * qy + t * t * wy;
@@ -12641,8 +12642,12 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     set('dica', 't', txt, (v) => { $('dicaManual').textContent = v; $('dicaManual').hidden = !v; });
   }
   { let tAnt = 0; const laco = (ts) => { const dt = tAnt ? Math.min(0.1, (ts - tAnt) / 1000) : 0; tAnt = ts; try { atualizarUIManual(dt); } catch (er) {} requestAnimationFrame(laco); }; requestAnimationFrame(laco); }
-  $('btPartida').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); darPartida(); });
-  for (const ev of ['pointerdown', 'touchstart']) $('btPartida').addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  { const bp = $('btPartida');
+    // dá a partida no próprio toque (pointerdown): no iPhone, com outro dedo segurando a embreagem, o 'click' não chega (é multitoque)
+    bp.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button > 0) return; e.preventDefault(); bp._t = performance.now(); darPartida(); });
+    // click: só teclado / o que não veio pelo toque
+    bp.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - (bp._t || 0) > 600) darPartida(); });
+    bp.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true }); }
   // teclado (computador): Shift ou C = embreagem, 1-6 = marchas, N/0 = ponto morto, R = ré, K = partida
   window.addEventListener('keydown', (e) => {
     if (!man.ativo || modo !== 'pedais' || !(estado === 'jogando' || estado === 'contagem')) return;
