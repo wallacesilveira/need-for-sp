@@ -10405,11 +10405,12 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       if (!INT || INT.id !== 'golf' || window.__semImg === true) return null;
       const o = w > h * 1.15 ? 'paisagem' : 'retrato', el = GOLF_IMG[o], R = GOLF_REF[o];
       if (!el.complete || !el.naturalWidth) return null;
-      const k = h / R.H;
-      return { o, el, R, k, ml: (w - R.W * k) / 2 };
+      const k = (o === 'retrato' ? 0.88 : 1) * h / R.H, kx = o === 'paisagem' ? w / R.W : k, yo = h - R.H * k;
+      return { o, el, R, k, kx, yo, ml: o === 'paisagem' ? 0 : (w - R.W * k) / 2 };
     }
     function layoutGolfImg(G, w, h, M) {
-      const { k, ml, o } = M, X = (x) => ml + x * k, Y = (y) => y * k, port = o === 'retrato';
+      const { k, kx, ml, yo, o } = M, X = (x) => ml + x * kx, Y = (y) => yo + y * k, port = o === 'retrato';
+      cab.maoPeq = port;
       G.img = M;
       const cx = port ? 251 : 682, cy = port ? 682 : 752, r = port ? 185 : 270;
       G.cx = Math.round(X(cx)); G.cy = Math.round(Y(cy)); G.r = r * k; G.yD = Math.round(Y(port ? 487 : 488));
@@ -10427,32 +10428,40 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       G.espias = { y: Math.round(Y(port ? 566 : 548)), x0: X(port ? 218 : 636), passo: (port ? 5 : 6) * k };
       G.yPedal = h * 20;
       if (port) {
-        G.espelho = { x: Math.round(X(180)), y: Math.round(Y(154)), w: Math.round(212 * k), h: Math.round(54 * k) };
+        G.espelho = { x: Math.round(X(180)), y: Math.round(Y(154)), w: Math.round(212 * kx), h: Math.round(54 * k) };
         G.lateral = null; G.lateralD = null;
-        G.radio = { x: -999, y: -999, w: 1, h: 1 }; G.lcdR = { x: -999, y: -999, w: 1, h: 1 }; G.relogioR = { x: -999, y: -999, w: 1, h: 1 }; G.knobsR = { y: -999, r: 1, x0: -999, x1: -999, play: -999 }; G.cambio = { x: -999, y: -999 }; G.passoH = { x: 1, y: 1 };
+G.radio = { x: X(386), y: Y(528), w: 68 * kx, h: 52 * k };
+        G.lcdR = { x: Math.round(X(391)), y: Math.round(Y(533)), w: Math.round(58 * kx), h: Math.round(17 * k) };
+        G.relogioR = { x: -999, y: -999, w: 1, h: 1 };
+        G.knobsR = { y: Y(568), r: Math.max(3, 6 * k), x0: X(399), x1: X(441), play: X(420) };
+        G.cambio = { x: -999, y: -999 }; G.passoH = { x: 1, y: 1 };
       } else {
-        G.espelho = { x: Math.round(X(814)), y: Math.round(Y(128)), w: Math.round(294 * k), h: Math.round(68 * k) };
-        G.lateral = { x: Math.round(X(28)), y: Math.round(Y(412)), w: Math.round(154 * k), h: Math.round(96 * k) };
-        G.lateralD = { x: Math.round(X(1573)), y: Math.round(Y(413)), w: Math.round(99 * k), h: Math.round(97 * k) };
+        G.espelho = { x: Math.round(X(814)), y: Math.round(Y(128)), w: Math.round(294 * kx), h: Math.round(68 * k) };
+        G.lateral = { x: Math.round(X(28)), y: Math.round(Y(412)), w: Math.round(154 * kx), h: Math.round(96 * k) };
+        G.lateralD = { x: Math.round(X(1573)), y: Math.round(Y(413)), w: Math.round(99 * kx), h: Math.round(97 * k) };
         // rádio: o visor é o da imagem; o jogo escreve a estação por cima
-        G.radio = { x: X(1000), y: Y(625), w: 235 * k, h: 100 * k };
-        G.lcdR = { x: Math.round(X(1050)), y: Math.round(Y(645)), w: Math.round(124 * k), h: Math.round(37 * k) };
-        G.relogioR = { x: X(1130), y: Y(647), w: 42 * k, h: 12 * k };
+        G.radio = { x: X(1000), y: Y(625), w: 235 * kx, h: 100 * k };
+        G.lcdR = { x: Math.round(X(1050)), y: Math.round(Y(645)), w: Math.round(124 * kx), h: Math.round(37 * k) };
+        G.relogioR = { x: X(1130), y: Y(647), w: 42 * kx, h: 12 * k };
         G.knobsR = { y: Y(694), r: Math.max(3.5, 10 * k), x0: X(1022), x1: X(1197), play: X(1110) };
-        G.cambio = { x: X(1110), y: Y(850) }; G.passoH = { x: 26 * k, y: 28 * k };
+        G.cambio = { x: X(1110), y: Y(850) }; G.passoH = { x: 26 * kx, y: 28 * k };
       }
     }
     function fundoImg(w, h, P, M) {
       const m = CAB_M, W = w + 2 * m, H = h + 2 * m, c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d'); g.translate(m, m); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      const { el, R, k, ml } = M, nw = el.naturalWidth, nh = el.naturalHeight, G = layoutCab(w, h), iw = R.W * k;
-      if (ml > 0) { g.drawImage(el, 0, 0, 4, nh, -m, 0, ml + m + 1, h); g.drawImage(el, nw - 4, 0, 4, nh, ml + iw - 1, 0, ml + m + 2, h); }
-      g.drawImage(el, 0, 0, nw, 3, ml, -m, iw, m + 1); g.drawImage(el, 0, nh - 3, nw, 3, ml, h - 1, iw, m + 2);
-      g.drawImage(el, ml, 0, iw, h);
+      const { el, R, k, kx, ml, yo } = M, nw = el.naturalWidth, nh = el.naturalHeight, G = layoutCab(w, h), iw = R.W * kx;
+      if (ml > 0) { g.drawImage(el, 0, 0, 4, nh, -m, yo, ml + m + 1, h - yo); g.drawImage(el, nw - 4, 0, 4, nh, ml + iw - 1, yo, ml + m + 2, h - yo); }
+      if (yo > 0) { g.drawImage(el, 0, 0, nw, 3, ml, -m, iw, yo + m + 1); if (ml > 0) { g.drawImage(el, 0, 0, 4, 3, -m, -m, ml + m + 1, yo + m + 1); g.drawImage(el, nw - 4, 0, 4, 3, ml + iw - 1, -m, ml + m + 2, yo + m + 1); } } else g.drawImage(el, 0, 0, nw, 3, ml, -m, iw, m + 1);
+      g.drawImage(el, 0, nh - 3, nw, 3, ml, h - 1, iw, m + 2);
+      g.drawImage(el, ml, yo, iw, h - yo);
       // painel de instrumentos (o volante e as mãos ficam por cima, a cada quadro)
-      const port = M.o === 'retrato', X = (x) => ml + x * k, Y = (y) => y * k;
-      rret(g, X(port ? 84 : 506), Y(port ? 548 : 528), (port ? 335 : 360) * k, (port ? 112 : 150) * k, (port ? 26 : 30) * k); g.fillStyle = css(P.fundo); g.fill();
+      const port = M.o === 'retrato', X = (x) => ml + x * kx, Y = (y) => yo + y * k;
+      rret(g, X(port ? 84 : 506), Y(port ? 548 : 528), (port ? 335 : 360) * kx, (port ? 112 : 150) * k, (port ? 26 : 30) * k); g.fillStyle = css(P.fundo); g.fill();
       g.strokeStyle = css(P.escuro); g.lineWidth = 1; g.stroke();
+      if (port) { const Rd = G.radio; rret(g, Rd.x - 1, Rd.y - 1, Rd.w + 2, Rd.h + 2, 4); g.fillStyle = css(P.madeira3); g.fill(); rret(g, Rd.x, Rd.y, Rd.w, Rd.h, 3); g.fillStyle = css(P.fundo); g.fill();
+        const L = G.lcdR; rret(g, L.x - 1, L.y - 1, L.w + 2, L.h + 2, 2); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.lcdFundo); g.fillRect(L.x, L.y, L.w, L.h);
+        const K = G.knobsR; for (const kx2 of [K.x0, K.x1]) { g.beginPath(); g.arc(kx2, K.y, K.r + 1.2, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(kx2, K.y, K.r, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill(); } }
       mostradoresGolf(g, G, P);
       if (P.t > 0) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(6,10,36,' + (0.62 * P.t) + ')'; g.fillRect(-m, -m, W, H); g.globalCompositeOperation = 'source-over'; }
       return c;
@@ -10807,7 +10816,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       return (MAO_MAPA = out);
     }
     function spriteMao(r, P, lado) {
-      const esp = Math.max(6, r * 0.15), k = esp > 22 ? 3 : 2, mapa = mapaMao();
+      const esp = Math.max(6, r * 0.15), k = esp > 22 && !cab.maoPeq ? 3 : 2, mapa = mapaMao();
       const c = document.createElement('canvas'); c.width = MAO_W * k; c.height = MAO_H * k; const g = c.getContext('2d');
       const cor = { k: lerpC(P.pele2, [30, 16, 10], 0.55), s: P.pele, l: lerpC(P.pele, [255, 232, 204], 0.38), d: P.pele2, e: lerpC(P.pele2, [40, 20, 12], 0.3), c: P.manga, C: lerpC(P.manga, P.fundo, 0.5) };
       for (let y = 0; y < MAO_H; y++) for (let x = 0; x < MAO_W; x++) { const ch = mapa[y][x]; if (ch === '.') continue; g.fillStyle = css(cor[ch]); g.fillRect((lado > 0 ? MAO_W - 1 - x : x) * k, y * k, k, k); }
@@ -11046,7 +11055,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       maos.forEach(([a0, M, [ox2, oy2]], ib) => {
         const lado = ib ? 1 : -1, a = a0 + giro;
         let hx = cx + Math.cos(a) * R0, hy = cy + Math.sin(a) * R0, ang = a + Math.PI / 2;
-        if (ib === 1 && cab.trocaT > 0) {
+        if (ib === 1 && cab.trocaT > 0 && G.cambio.x > -500) {
           const t = cab.trocaT, f = t < 0.35 ? ease(t / 0.35) : t < 0.65 ? 1 : ease(1 - (t - 0.65) / 0.35), B = G.bola;
           const kx2 = B.x + r * 0.02, ky2 = B.y + r * 0.02, ka = -Math.PI * 0.08;
           hx = hx + (kx2 - hx) * f; hy = hy + (ky2 - hy) * f - Math.sin(f * Math.PI) * r * 0.12; ang = ang + (ka - ang) * f;
