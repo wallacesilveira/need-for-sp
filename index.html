@@ -1383,6 +1383,17 @@ function buzinarRacha(TR, P, jog, t) {
   if (!TR.lista.some((v) => v.racha && v.racha.modo === 'duelo')) TR.chamado = (t || 0) + 1.2 + Math.random() * 1.3;
   return null;
 }
+// buzinou: o carro que está na sua frente (na sua faixa) liga a seta e sai pra outra
+function buzinarFrente(TR, jog) {
+  let melhor = null;
+  for (const v of TR.lista) {
+    if (v.racha || v.remoto || v.bat || v.setaFaixa != null || v.lat === null || v.lat === undefined) continue;
+    const d = v.s - jog.s; if (d < 20 || d > 900 || Math.abs(v.lat - jog.lat) > 60) continue;
+    if (!melhor || d < melhor.s - jog.s) melhor = v;
+  }
+  if (melhor) melhor.ceder = true;
+  return melhor;
+}
 function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   TR_ATUAL = TR;
   const L = TR.lista;
@@ -1408,6 +1419,14 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
         else { v.setaFaixa = null; v.seta = 0; }                                 // desiste
       }
     } else if (v.seta && v.lat !== null && Math.abs(faixaLat(p, v.faixa) - v.lat) < 5) v.seta = 0;
+    if (v.ceder) {   // você buzinou: sai da frente (prefere a faixa mais livre), sempre com seta
+      v.ceder = false;
+      if (v.setaFaixa == null) {
+        const opc = [v.faixa - 1, v.faixa + 1].filter((nf) => nf >= -FAIXA_MAX && nf <= FAIXA_MAX && faixaLivre(p, nf) && !ocupada(v, nf, p, 120));
+        opc.sort((x, y) => Math.abs(faixaLat(p, y) - (jogador ? jogador.lat : 0)) - Math.abs(faixaLat(p, x) - (jogador ? jogador.lat : 0)));
+        if (opc.length) { darSeta(v, opc[0], 0.55); v.trocaT = 9 + rng() * 8; }
+      }
+    }
     // carro, ônibus e caminhão também mudam de faixa de vez em quando (sempre com seta)
     if (v.tipo !== 'moto') {
       if (v.trocaT === undefined) v.trocaT = 5 + rng() * 12;
@@ -1586,9 +1605,9 @@ function colideTrafego(TR, mc, agora) {
       padrao: { cor: '#C8202E', roda: 'prata', aro: 14, altura: 0 }
     },
     astra: {
-      nome: 'Chevrolet Astra', real: 'Astra sedã', L: 88, W: 36.5, eixos: [-30, 29], bevel: 3, raio2d: 9,
-      corpo: [[-44, 8], [-44, 16.5], [-43.4, 19.6], [-41.8, 21.8], [-38.5, 23.2], [-32, 24.4], [-22, 26.2], [0, 27.6], [20, 28.6], [30, 29.4], [37, 29.8], [41, 29.6], [43.2, 28.4], [44, 26], [44, 8]],
-      vidro: [[-22, 26.2], [-17.5, 31], [-13, 35.6], [-9, 39.4], [-5, 42.4], [-1, 44], [3, 44.5], [11, 44.5], [15, 44], [18.6, 42.6], [22, 40], [25.2, 36.6], [28.4, 32.8], [31, 30.2], [33, 29.6]], teto: [-1, 15, 44.5], pilarB: 4, pilarC: [19, 30],
+      nome: 'Chevrolet Astra', real: 'Astra hatch', L: 86.5, W: 36.5, eixos: [-26.5, 29.3], bevel: 3, raio2d: 9,
+      corpo: [[-43.5, 8.0], [-43.5, 14.8], [-42.8, 17.8], [-41.3, 20.2], [-38.1, 21.4], [-32.8, 22.4], [-26.4, 23.7], [-22.1, 25.4], [-18.9, 26.7], [-12.5, 28.0], [5.7, 28.6], [20.6, 28.9], [31.3, 28.8], [37.7, 28.0], [41.3, 27.0], [42.8, 24.9], [43.5, 20.8], [43.5, 8.0]],
+      vidro: [[-18.9, 26.7], [-14.6, 29.4], [-10.4, 32.0], [-6.1, 34.7], [-1.8, 37.4], [2.5, 39.8], [6.7, 41.4], [11.0, 42.1], [18.5, 42.3], [24.9, 41.8], [30.2, 40.6], [34.5, 38.6], [37.7, 35.6], [40.3, 32.0], [42.0, 29.1], [42.8, 27.6]], teto: [-1, 24, 41.9], pilarB: 6, pilarC: [24, 34],
       padrao: { cor: '#1E1F24', roda: 'prata', aro: 15, altura: 0 }
     },
     voyage: {
@@ -4612,7 +4631,7 @@ function colideTrafego(TR, mc, agora) {
     // carros pintados com as ilustrações do Wallace (traseiras do Astra/Uno/Voyage recoloridas pra mesma cor do resto)
     // v92: altura como a do carro real na mesma escala do comprimento (o Clio estava baixo, o Astra alto)
     const FOTOS_CFG = { sapao: { tras: 'sapao_trasp', top: 'sapao_top', lado: 'sapao_lado', eixosLado: [0.18, 0.83], altura: 46 },
-      astra: { lofte: true, capF: 4.0, capT: 3.0, pDomo: 2.7, pcF: [0.43, 0.98], pcT: [0.62, 0.835], pcSai: 0.5, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 3.6, lantDobra: 3.0, tras: 'astra_tras', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 43, ombroV: 0.297 },
+      astra: { lofte: true, capF: 4.0, capT: 2.6, pDomo: 2.5, pcF: [0.43, 0.98], pcT: [0.645, 0.94], pcSai: 0.5, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 6.0, lantDobra: 2.6, tras: 'proc:astra', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 45 },
       escada: { lofte: true, capF: 2.6, capT: 1.6, pDomo: 3.4, pcF: [0.55, 0.98], pcT: [0.705, 0.82], pcSai: 0.7, escape: -1, coroa: [0.55, 1.1], farolDobra: 1.4, lantDobra: 1.4, tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 50, ladoV0: 0.215, trasV0: 0.214, ombroV: 0.497 },
       voyage: { lofte: true, capF: 4.0, capT: 2.6, pDomo: 2.8, pcF: [0.5, 0.98], pcT: [0.6, 0.93], pcSai: 0.45, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 3.8, lantDobra: 4.2, tras: 'proc:voyage', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
       // v89: Clio com a lataria das ilustrações (a traseira é desenhada no código; não tem ilustração de trás)
@@ -4868,19 +4887,19 @@ function colideTrafego(TR, mc, agora) {
           placa(58);
           forma(RR(cx - 60, 88, 120, 10, 4), ESC, false);
         } else if (id === 'astra') {
-          // Astra: faróis puxados pra trás, grade com barra cromada e a gravata dourada
+          // Astra G: faróis grandes, amendoados, varridos pra trás (aro cromado, 2 lentes), grade pequena com 3 barras, para-choque na cor do carro
           for (const sg of [-1, 1]) {
-            forma(POL([[cx + sg * 30, 20], [cx + sg * 108, 10], [cx + sg * 114, 30], [cx + sg * 40, 40]]), LUZ, false, '#4A505A');
-            forma(ELI(cx + sg * 84, 24, 12, 9), LENTE, false);
-            forma(ELI(cx + sg * 56, 30, 8, 6), LENTE, false);
-            forma(RR(cx + sg * 100 - 6, 26, 12, 5, 2), PISCA, false);
+            forma(POL([[cx + sg * 30, 24], [cx + sg * 58, 13], [cx + sg * 100, 6], [cx + sg * 116, 14], [cx + sg * 119, 27], [cx + sg * 109, 41], [cx + sg * 72, 49], [cx + sg * 40, 45]]), LUZ, false, '#4A505A');
+            forma(ELI(cx + sg * 86, 25, 19, 13), LENTE, false, CROMO);
+            forma(ELI(cx + sg * 60, 34, 10, 8), LENTE, false, CROMO);
+            forma(RR(cx + sg * 106 - 6, 39, 12, 5, 2), PISCA, false);
           }
-          forma(POL([[cx - 30, 20], [cx + 30, 20], [cx + 26, 40], [cx - 26, 40]]), ESC, false);
-          forma((c) => c.rect(cx - 30, 28, 60, 4), CROMO, false);
-          forma((c) => { c.rect(cx - 9, 27, 18, 6); c.rect(cx - 4, 24, 8, 12); }, '#C9A227', false);
-          placa(60);
-          forma(POL([[cx - 80, 84], [cx + 80, 84], [cx + 70, 102], [cx - 70, 102]]), ESC, false);
-          for (const sg of [-1, 1]) forma(ELI(cx + sg * 92, 93, 6, 5), '#DDE3EA', false, ESC);
+          forma(POL([[cx - 30, 26], [cx + 30, 26], [cx + 26, 47], [cx - 26, 47]]), ESC, false);
+          for (const y of [30, 36, 42]) forma((c) => c.rect(cx - 28, y, 56, 2.4), CROMO, false);
+          forma((c) => c.rect(cx - 5, 29, 10, 13), '#C9A227', false);
+          placa(62);
+          forma(POL([[cx - 86, 80], [cx + 86, 80], [cx + 76, 100], [cx - 76, 100]]), ESC, false);
+          for (const sg of [-1, 1]) forma(ELI(cx + sg * 98, 92, 7, 4), '#DDE3EA', false, ESC);
         } else if (id === 'voyage') {
           // Voyage: faróis trapézio, grade com 2 barras cromadas e o VW, grade de baixo com faróis de milha
           for (const sg of [-1, 1]) {
@@ -4968,6 +4987,55 @@ function colideTrafego(TR, mc, agora) {
       cv.__ombro = cvOmbro;
       return cv;
     }
+    // v101: Astra G HATCH (3 e 5 portas, 2003+): traseira desenhada no código (a ilustração antiga era a de um sedã)
+    function traseiraAstra() {
+      // alturas pelo perfil do Astra hatch (teto = linha 14, chão = 250)
+      const w = 260, h = 250, cx = w / 2, yt = 41.9, R = (y) => 14 + (1 - y / yt) * 236;
+      let cvOmbro = 0;
+      const { cv } = desenhoComMascara(w, h, ({ g, forma, RR, POL, ELI }) => {
+        const LAT = '#BFC3CA', ESC = '#2A2C31', yV = R(28.0);
+        cvOmbro = yV;
+        for (const sg of [-1, 1]) forma(RR(cx + sg * 92 - 24, 212, 48, 38, 6), '#202125', false);
+        // tampa + para-choque: ombro na base do vidro, quinas arredondadas
+        forma((c) => { c.moveTo(14, yV); c.quadraticCurveTo(5, yV + 3, 5, yV + 24); c.lineTo(7, 222); c.quadraticCurveTo(9, 238, 30, 238); c.lineTo(w - 30, 238); c.quadraticCurveTo(w - 9, 238, w - 7, 222); c.lineTo(w - 5, yV + 24); c.quadraticCurveTo(w - 5, yV + 3, w - 14, yV); c.closePath(); }, LAT, true);
+        // cabine: colunas que fecham pra cima (tronco), teto arredondado
+        forma((c) => { c.moveTo(20, yV + 3); c.bezierCurveTo(26, 62, 40, 26, 68, 14); c.lineTo(w - 68, 14); c.bezierCurveTo(w - 40, 26, w - 26, 62, w - 20, yV + 3); c.closePath(); }, LAT, true);
+        // vidro de trás: grande, trapézio de cantos redondos
+        forma((c) => { c.moveTo(34, yV - 2); c.bezierCurveTo(38, 60, 54, 36, 80, 27); c.lineTo(w - 80, 27); c.bezierCurveTo(w - 54, 36, w - 38, 60, w - 34, yV - 2); c.quadraticCurveTo(cx, yV + 3, 34, yV - 2); c.closePath(); }, '#3C4654', false, '#1C1F24');
+        forma(POL([[66, yV - 8], [100, 38], [114, 38], [84, yV - 6]]), 'rgba(110,128,150,0.5)', false);
+        // luz de freio do alto e aerofólio do teto
+        forma(RR(cx - 30, 22, 60, 5, 2), '#2A2C31', true);
+        forma(RR(cx - 22, 23.2, 44, 2.6, 1), '#B0242A', false);
+        // limpador traseiro (haste fina saindo do meio da base do vidro)
+        forma(ELI(cx, yV - 4, 3.4, 2.2), '#1A1B1F', false);
+        forma(POL([[cx - 1, yV - 5], [cx + 1, yV - 5], [cx + 58, yV - 20], [cx + 56, yV - 22]]), '#1A1B1F', false);
+        // lanternas: altas, da base do vidro até o para-choque; topo pisca cristal, meio ré branca, embaixo freio vermelho
+        const l0 = R(28.2), l1 = R(19.4);
+        for (const sg of [-1, 1]) {
+          const P = (x, y) => [sg < 0 ? x + 9 : w - x - 9, y];
+          const pl = [P(7, l0 + 4), P(18, l0 - 2), P(42, l0 - 3), P(60, l0 + 2), P(56, l1 - 22), P(52, l1 - 2), P(48, l1), P(10, l1 + 1), P(8, l1 - 26)];
+          forma(POL(pl), '#B0242A', false);
+          const hh = l1 - l0;
+          lanternaDet(g, POL(pl), { x0: sg < 0 ? 15 : w - 70, x1: sg < 0 ? 70 : w - 15, y0: l0 - 4, y1: l1 + 2, sg, s: 1,
+            faixas: [{ y0: l0 + hh * 0.06, y1: l0 + hh * 0.42, tipo: 'ambar' }, { y0: l0 + hh * 0.43, y1: l0 + hh * 0.60, tipo: 're' }, { y0: l0 + hh * 0.61, y1: l1 + 2, tipo: 'verm' }] });
+        }
+        // emblema (gravata) e puxador da tampa, vinco da tampa
+        forma(POL([[cx - 12, yV + 20], [cx + 12, yV + 20], [cx + 12, yV + 24], [cx - 12, yV + 24]]), '#2C2F35', false);
+        forma(RR(cx - 9, yV + 8, 18, 6, 2), '#C9A227', false, '#6A6E76');
+        forma((c) => c.rect(30, R(18.2), w - 60, 2), '#8F949C', false);
+        for (const sg of [-1, 1]) forma(POL([[cx + sg * (cx - 62), yV + 2], [cx + sg * (cx - 64), yV + 2], [cx + sg * (cx - 65), R(18.2)], [cx + sg * (cx - 63), R(18.2)]]), '#7C8189', false);   // frestas da tampa
+        // para-choque: placa no meio (rebaixo), faixa escura embaixo, refletores, escapamento
+        forma(RR(cx - 40, R(15.6), 80, 30, 4), '#A9AEB5', true);
+        forma(RR(cx - 33, R(15.6) + 5, 66, 20, 2), '#F1F2EE', false, '#555A62');
+        for (const sg of [-1, 1]) forma(RR(cx + sg * 90 - 11, R(13.6), 22, 5, 2), '#8E1A1E', false);
+        forma(RR(16, 220, w - 32, 16, 5), ESC, false);
+        forma(ELI(w - 62, 234, 7, 4), '#55585E', false);
+      });
+      cv.__ombro = cvOmbro;
+      return cv;
+    }
+
+
     P3.fotosCarro = (id, aoCarregar) => {
       const c = FOTOS_CFG[id];
       if (!c || typeof FOTOS === 'undefined' || !P3.atlas) return null;
@@ -4975,11 +5043,11 @@ function colideTrafego(TR, mc, agora) {
       if (!reg) {
         reg = fotosCache[id] = { pronto: false, avisar: [] };
         // v92: frente tirada da ilustração de referência (quando tem)
-        const fk = id + '_frente', vistas = ['tras', 'top', 'lado'].concat(FOTOS[fk] ? ['frente'] : []);
+        const fk = id + '_frente', vistas = ['tras', 'top', 'lado'].concat(FOTOS[fk] && id !== 'astra' ? ['frente'] : []);
         let falta = vistas.length;
         for (const k of vistas) {
           const ck = k === 'frente' ? fk : c[k];
-          if (ck === 'proc:clio' || ck === 'proc:voyage') { try { reg[k] = ck === 'proc:clio' ? medirFoto(traseiraClio(), k, 'clio_tras', 'classes') : medirFoto(traseiraVoyage(), k, 'voyage_tras', 'classes'); } catch (e) { reg.erro = true; console.warn('traseira desenhada falhou', e && e.message); } falta--; continue; }
+          if (ck === 'proc:clio' || ck === 'proc:voyage' || ck === 'proc:astra') { try { reg[k] = ck === 'proc:clio' ? medirFoto(traseiraClio(), k, 'clio_tras', 'classes') : ck === 'proc:astra' ? medirFoto(traseiraAstra(), k, 'astra_hatch_tras', 'classes') : medirFoto(traseiraVoyage(), k, 'voyage_tras', 'classes'); } catch (e) { reg.erro = true; console.warn('traseira desenhada falhou', e && e.message); } falta--; continue; }
           const f = FOTOS[ck]; if (!f) { reg.erro = true; continue; }
           const img = new Image(), mimg = new Image();
           let nImg = f.msk ? 2 : 1;
@@ -6037,6 +6105,12 @@ function colideTrafego(TR, mc, agora) {
         { const zl = gx0 * k + 1.5, yl = yV(gx0 + 1.5 / k) / yt * Ht + 0.15; for (const sg of [-1, 1]) m.caixa(sg * hw0 * 0.27, yl, zl, hw0 * 0.42, 0.32, 0.4, PRETO, MAT.liso, sg * 0.05); }
         const esc0 = (FOTOS_CFG[opts.id] || {}).escape; if (esc0) m.caixa(esc0 * hw0 * 0.55, yb + 0.15, zMax - 1.2, 1.2, 1.2, 2.6, CINZA, MAT.liso);
       }
+      // Astra hatch: aerofólio sobre o vidro de trás (asa fina na cor do carro, com os dois suportes)
+      if (opts.id === 'astra') {
+        const xs = 31.4, zS = xs * k, yS = yV(xs) / yt * Ht - 0.75, wS = hw0 * 0.92;
+        m.caixa(0, yS + 0.55, zS + 1.5, wS, 0.42, 3.4, PRETO, MAT.pintura);
+        for (const sg of [-1, 1]) m.caixa(sg * wS * 0.4, yS + 0.2, zS + 0.2, 0.5, 0.7, 1.2, PRETO, MAT.pintura);
+      }
       // escada do Uno no rack do teto (a ilustração de cima não tem; a de trás e a de lado tinham)
       if (opts.extra === 'escada' && !opts.semEscada) {
         const CR = [176, 180, 186], tz0 = md.teto[0] * k, tz1 = md.teto[1] * k, y0 = Ht - 0.2;
@@ -6047,7 +6121,7 @@ function colideTrafego(TR, mc, agora) {
         for (let z = ez0 + 4; z < ez1 - 2; z += 8) m.caixa(0, y0 + 2.8, z, xl * 2, 1.4, 1.4, CR, MAT.cromo);
       }
       // rodas com desenho (as do jogador são malhas separadas, que giram)
-      const estilo = opts.estiloRoda || ESTILO_ARO[Math.max(13, Math.min(18, aro))] || 'raios5';
+      const estilo = opts.estiloRoda || (opts.id === 'astra' ? 'duplos6' : null) || ESTILO_ARO[Math.max(13, Math.min(18, aro))] || 'raios5';
       const rodas = [];
       for (const w of pocos) for (const s2 of [-1, 1]) {
         rodas.push({ x: s2 * w.xc, y: R, z: w.z, s: s2, frente: w.z < 0 });
@@ -12315,7 +12389,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     if (estado !== 'jogando' && estado !== 'contagem') return;
     som.acordar(); som.buzinaJogador(true);
     if (relogio - ultBuzina < 0.3) return; ultBuzina = relogio;
-    if (estado === 'jogando') buzinarRacha(trafego, P, medidasCarro(P, car), t);
+    if (estado === 'jogando') { const mj = medidasCarro(P, car); if (!buzinarRacha(trafego, P, mj, t)) buzinarFrente(trafego, mj); }
   };
   let fumaca = [], faiscas = [], marcas = [], popups = [], transito = [], linhas = [], rodaAnt = null, dicaAtual = null, setasMostradas = '';
 
