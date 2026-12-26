@@ -4631,7 +4631,7 @@ function colideTrafego(TR, mc, agora) {
     // carros pintados com as ilustrações do Wallace (traseiras do Astra/Uno/Voyage recoloridas pra mesma cor do resto)
     // v92: altura como a do carro real na mesma escala do comprimento (o Clio estava baixo, o Astra alto)
     const FOTOS_CFG = { sapao: { tras: 'sapao_trasp', top: 'sapao_top', lado: 'sapao_lado', eixosLado: [0.18, 0.83], altura: 46 },
-      astra: { lofte: true, capF: 8.5, capT: 6.0, pDomo: 2.2, pcF: [0.43, 0.98], pcT: [0.645, 0.94], pcSai: 0.95, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 6.0, lantDobra: 5.0, tras: 'proc:astra', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 45 },
+      astra: { lofte: true, capF: 8.5, capT: 6.0, pDomo: 2.2, pcF: [0.43, 0.98], pcT: [0.645, 0.94], pcSai: 0.95, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 6.0, lantDobra: 9.0, tras: 'proc:astra', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 45 },
       escada: { lofte: true, capF: 2.6, capT: 1.6, pDomo: 3.4, pcF: [0.55, 0.98], pcT: [0.705, 0.82], pcSai: 0.7, escape: -1, coroa: [0.55, 1.1], farolDobra: 1.4, lantDobra: 1.4, tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 50, ladoV0: 0.215, trasV0: 0.214, ombroV: 0.497 },
       voyage: { lofte: true, capF: 4.0, capT: 2.6, pDomo: 2.8, pcF: [0.5, 0.98], pcT: [0.6, 0.93], pcSai: 0.45, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 3.8, lantDobra: 4.2, tras: 'proc:voyage', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
       // v89: Clio com a lataria das ilustrações (a traseira é desenhada no código; não tem ilustração de trás)
@@ -5014,10 +5014,10 @@ function colideTrafego(TR, mc, agora) {
         for (const sg of [-1, 1]) {
           const P = (x, y) => [sg < 0 ? x : w - x, y];
           // lanterna alta no canto: vermelho em cima, pisca âmbar, ré branca, vermelho embaixo (como na foto do Astra G)
-          const pl = [P(4, l0 + 6), P(10, l0 - 1), P(34, l0 - 3), P(47, l0 + 1), P(45, l1 - 4), P(40, l1), P(9, l1 + 1), P(5, l1 - 12)];
+          const pl = [P(4, l0 + 6), P(13, l0 - 1), P(45, l0 - 3), P(61, l0 + 1), P(58, l1 - 4), P(52, l1), P(12, l1 + 1), P(5, l1 - 12)];
           forma(POL(pl), '#B0242A', false);
           const hh = l1 - l0;
-          lanternaDet(g, POL(pl), { x0: sg < 0 ? 4 : w - 47, x1: sg < 0 ? 47 : w - 4, y0: l0 - 4, y1: l1 + 2, sg, s: 1,
+          lanternaDet(g, POL(pl), { x0: sg < 0 ? 4 : w - 61, x1: sg < 0 ? 61 : w - 4, y0: l0 - 4, y1: l1 + 2, sg, s: 1,
             faixas: [{ y0: l0 + hh * 0.04, y1: l0 + hh * 0.34, tipo: 'verm' }, { y0: l0 + hh * 0.35, y1: l0 + hh * 0.58, tipo: 'ambar' }, { y0: l0 + hh * 0.59, y1: l0 + hh * 0.80, tipo: 're' }, { y0: l0 + hh * 0.81, y1: l1 + 2, tipo: 'verm' }] });
         }
         // emblema (gravata) e puxador da tampa, vinco da tampa
