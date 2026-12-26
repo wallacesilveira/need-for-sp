@@ -6108,8 +6108,8 @@ function colideTrafego(TR, mc, agora) {
       // Astra hatch: aerofólio sobre o vidro de trás (asa fina na cor do carro, com os dois suportes)
       if (opts.id === 'astra') {
         const xs = 31.4, zS = xs * k, yS = yV(xs) / yt * Ht - 0.75, wS = hw0 * 0.92;
-        m.caixa(0, yS + 0.55, zS + 1.5, wS, 0.42, 3.4, PRETO, MAT.pintura);
-        for (const sg of [-1, 1]) m.caixa(sg * wS * 0.4, yS + 0.2, zS + 0.2, 0.5, 0.7, 1.2, PRETO, MAT.pintura);
+        m.caixa(0, yS + 0.35, zS + 1.6, wS, 0.5, 3.0, [30, 31, 35], MAT.liso);
+        for (const sg of [-1, 1]) m.caixa(sg * wS * 0.4, yS + 0.05, zS + 0.3, 0.5, 0.7, 1.2, [30, 31, 35], MAT.liso);
       }
       // escada do Uno no rack do teto (a ilustração de cima não tem; a de trás e a de lado tinham)
       if (opts.extra === 'escada' && !opts.semEscada) {
