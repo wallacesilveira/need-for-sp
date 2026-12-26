@@ -5001,7 +5001,7 @@ function colideTrafego(TR, mc, agora) {
         // cabine: colunas que fecham pra cima (tronco), teto arredondado
         forma((c) => { c.moveTo(20, yV + 3); c.bezierCurveTo(26, 62, 40, 26, 68, 14); c.lineTo(w - 68, 14); c.bezierCurveTo(w - 40, 26, w - 26, 62, w - 20, yV + 3); c.closePath(); }, LAT, true);
         // vidro de trás: grande, trapézio de cantos redondos
-        forma((c) => { c.moveTo(42, yV - 2); c.lineTo(42, 62); c.quadraticCurveTo(42, 29, 76, 27); c.lineTo(w - 76, 27); c.quadraticCurveTo(w - 42, 29, w - 42, 62); c.lineTo(w - 42, yV - 2); c.quadraticCurveTo(cx, yV + 3, 42, yV - 2); c.closePath(); }, '#4D5E6E', false, '#1C1F24');
+        forma((c) => { c.moveTo(58, yV - 2); c.lineTo(58, 64); c.quadraticCurveTo(58, 30, 88, 27); c.lineTo(w - 88, 27); c.quadraticCurveTo(w - 58, 30, w - 58, 64); c.lineTo(w - 58, yV - 2); c.quadraticCurveTo(cx, yV + 3, 58, yV - 2); c.closePath(); }, '#4D5E6E', false, '#1C1F24');
         forma(POL([[66, yV - 8], [100, 38], [114, 38], [84, yV - 6]]), 'rgba(110,128,150,0.5)', false);
         // luz de freio do alto e aerofólio do teto
         forma(RR(cx - 30, 22, 60, 5, 2), '#2A2C31', true);
