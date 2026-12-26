@@ -1,5 +1,5 @@
 // Need for SP como app: guarda o jogo no celular (abre sem internet) e pega a versão nova quando tem sinal
-const VERSAO = 'a65fb033b4';
+const VERSAO = '79b5c743d3';
 const CACHE = 'nfsp-' + VERSAO;
 const EXTRA = 'nfsp-extra';   // fontes e a biblioteca do online: não mudam a cada versão
 const BASE = ['./', 'manifest.webmanifest', 'apple-touch-icon.png', 'icone-192.png', 'icone-512.png', 'favicon-32.png'];
