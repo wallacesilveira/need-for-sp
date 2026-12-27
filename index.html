@@ -9169,7 +9169,7 @@ void main() {
     const FS_POS = `#version 300 es
 precision highp float;
 uniform sampler2D uCor, uNrm, uProf, uLutA, uLutB;
-uniform float uNear, uFar, uMixLut, uForca, uTV, uReal, uQP; uniform vec3 uCamPos;
+uniform float uNear, uFar, uMixLut, uForca, uTV, uReal, uQP; uniform vec3 uCamPos, uSolH; uniform float uBlur, uFarolY; uniform vec4 uFarolJ;
 uniform mat4 uInvVP, uLVP, uVPp; uniform sampler2D uSombra; uniform vec3 uSolP; uniform float uTemSomb, uNoiteP;
 out vec4 o;
 float h12(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -9178,6 +9178,15 @@ float bayer4(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int b[16] = int[16](0,8,2,1
 vec3 dec(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.0); n.x += n.x >= 0.0 ? -t : t; n.y += n.y >= 0.0 ? -t : t; return normalize(n); }
 vec3 lut(sampler2D L, vec3 c) { ivec3 i = ivec3(clamp(c, 0.0, 1.0) * 31.0 + 0.5); return texelFetch(L, ivec2(i.r + i.b * 32, i.g), 0).rgb; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
+// correção de cor de filme: curva S leve, sombras frias e luzes quentes, um pouco mais de cor
+vec3 grade(vec3 c, float k) {
+  float l = dot(c, vec3(0.3, 0.59, 0.11));
+  c = (c - 0.5) * (1.0 + 0.1 * k) + 0.5;
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.25 * k);
+  c *= mix(vec3(1.0), mix(vec3(0.95, 1.0, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.2, 0.8, l)), k);
+  c = mix(vec3(l), c, 1.0 + 0.08 * k);
+  return clamp(c, 0.0, 1.0);
+}
 const vec2 PD[12] = vec2[12](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621), vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
 // sombra suave: acha quem bloqueia e a que distância; quanto mais longe do objeto, mais larga a penumbra
 float sombraSol(vec3 lc, float bias) {
@@ -9195,6 +9204,18 @@ float sombraSol(vec3 lc, float bias) {
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), tam = textureSize(uCor, 0);
   vec3 c = texelFetch(uCor, p, 0).rgb;
+  float blurK = 0.0;
+  if (uBlur > 0.01) {
+    // desfoque de movimento: o mundo "escorre" do ponto de fuga; o carro do jogador (perto do foco) fica nítido
+    vec2 uvb = (vec2(p) + 0.5) / vec2(tam), dirb = uvb - vec2(0.5, 0.64);
+    float msk = smoothstep(0.16, 0.34, length((uvb - vec2(0.5, 0.3)) * vec2(1.0, 0.75))) * smoothstep(0.05, 0.3, length(dirb));
+    blurK = uBlur * msk;
+    if (blurK > 0.01) {
+      vec3 acc = c;
+      for (int i = 1; i < 7; i++) { vec2 q = clamp(uvb - dirb * blurK * 0.11 * float(i) / 6.0, 0.0, 1.0); acc += texelFetch(uCor, ivec2(q * vec2(tam - 1)), 0).rgb; }
+      c = acc / 7.0;
+    }
+  }
   vec4 nm = texelFetch(uNrm, p, 0);
   int m = int(nm.a * 255.0 + 0.5);
   float edge = 0.0;
@@ -9221,6 +9242,7 @@ void main() {
       }
     }
     edge *= 1.0 - smoothstep(0.3, 0.75, nm.b);
+    edge *= 1.0 - 0.6 * blurK;
     if (m == 30 || m == 31 || m == 32) edge = 0.0;   // luz (LED, janelas acesas, estais) não leva contorno de nanquim
   }
   if (uQP > 0.5 && m != 255 && m != 30 && m != 31 && m != 32 && m != 16) {
@@ -9237,6 +9259,35 @@ void main() {
       ocl += smoothstep(zc * 0.004 + 1.0, zc * 0.02 + 6.0, dd) * (1.0 - smoothstep(zc * 0.12 + 30.0, zc * 0.3 + 90.0, dd));
     }
     c *= 1.0 - 0.4 * ocl / float(nT);
+  }
+  if (uQP > 0.5) {
+    // raios de sol: espalha a luz do céu aberto em direção ao sol, passando entre os prédios e as árvores
+    vec4 sc = uVPp * vec4(uSolH * 6000.0, 1.0);
+    if (sc.w > 0.0) {
+      vec2 sUv = sc.xy / sc.w * 0.5 + 0.5, uv0 = (vec2(p) + 0.5) / vec2(tam), dl = sUv - uv0;
+      int ns = uQP > 1.5 ? 14 : 8;
+      vec2 stp = dl / float(ns) * 0.9, sp = uv0; float acc = 0.0, wg = 1.0;
+      for (int i = 0; i < 14; i++) {
+        if (i >= ns) break;
+        sp += stp; ivec2 q = ivec2(clamp(sp, 0.0, 1.0) * vec2(tam - 1));
+        float aberto = texelFetch(uNrm, q, 0).a > 0.99 ? 1.0 : 0.0;
+        acc += aberto * smoothstep(0.55, 0.95, dot(texelFetch(uCor, q, 0).rgb, vec3(0.3, 0.59, 0.11))) * wg; wg *= 0.93;
+      }
+      c += vec3(1.0, 0.78, 0.45) * (acc / float(ns)) * (1.0 - smoothstep(0.0, 1.2, length(dl))) * 0.55 * (1.0 - uNoiteP) * (uQP > 1.5 ? 1.0 : 0.7);
+    }
+  }
+  if (uQP > 0.5 && uNoiteP > 0.05) {
+    // feixe dos faróis: luz espalhada na névoa, medida em 8 pontos ao longo do raio de visão
+    float dzb = texelFetch(uProf, p, 0).r;
+    vec4 wb = uInvVP * vec4((vec2(p) + 0.5) / vec2(tam) * 2.0 - 1.0, dzb * 2.0 - 1.0, 1.0); wb /= wb.w;
+    float distb = min(length(wb.xyz), 900.0); vec3 dvb = normalize(wb.xyz); float sum = 0.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 Q = dvb * (float(i) + 0.5) / 8.0 * distb; vec2 rel = Q.xz - uFarolJ.xy;
+      float along = dot(rel, uFarolJ.zw), perp = abs(dot(rel, vec2(-uFarolJ.w, uFarolJ.z)));
+      float hw = 8.0 + along * 0.2, hv = 14.0 + along * 0.12;
+      if (along > 20.0 && along < 800.0) sum += pow(clamp(1.0 - along / 800.0, 0.0, 1.0), 1.5) * pow(clamp(1.0 - perp / hw, 0.0, 1.0), 2.0) * clamp(1.0 - abs(Q.y - uFarolY + along * 0.05) / hv, 0.0, 1.0);
+    }
+    c += vec3(1.0, 0.92, 0.72) * (sum / 8.0) * clamp(distb / 300.0, 0.0, 1.0) * 1.7 * smoothstep(0.05, 0.6, uNoiteP);
   }
   if (uReal < 0.5 && uQP > 1.5 && (m == 1 || m == 26)) {
     // poças: trechos do asfalto molhado refletem carros, luzes e o céu (mais forte olhando de raspão)
@@ -9308,6 +9359,7 @@ void main() {
         vec3 s2 = texelFetch(uCor, q, 0).rgb; float l = dot(s2, vec3(0.3, 0.59, 0.11)); g += s2 * smoothstep(0.82, 1.0, l); tot += 1.0; }
       c += g / tot * 0.55; }
     c = (c - 0.42) * 1.14 + 0.42;
+    if (uQP > 0.5) c = grade(c, uQP > 1.5 ? 1.0 : 0.6);
     c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.22);
     c = mix(c, c * vec3(1.06, 1.0, 0.9), (1.0 - uMixLut * 0.6) * (1.0 - uNoiteP));   // fim de tarde mais quente (de noite não)
     vec2 uv = gl_FragCoord.xy / vec2(tam), q = (uv - 0.5) * 2.0;
@@ -9325,6 +9377,7 @@ void main() {
     if (edge > 0.75) c *= 0.45; else if (edge > 0.25) c *= 0.78;
     c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.15);
   }
+  if (uQP > 0.5) c = grade(c, uQP > 1.5 ? 1.0 : 0.6);
   float bay = bayer4(gl_FragCoord.xy) - 0.5;
   bool livre = m == 7 || m == 9 || m == 10 || m == 6 || m == 21 || m == 29 || m == 30 || m == 31 || m == 32;
   if (!livre && uForca > 0.0) {
@@ -9814,7 +9867,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     let gravando = false; const gravadas = [], ultimoM = new Float32Array(16);
     { const orig = gl.uniformMatrix4fv.bind(gl); gl.uniformMatrix4fv = (loc, t, mm) => { if (gravando && loc === progCena.u.uM) ultimoM.set(mm); orig(loc, t, mm); }; }
     function usarMalha(obj) { if (gravando && obj !== dinObj && obj !== triTela) gravadas.push([obj, ultimoM.slice()]); gl.bindVertexArray(obj.vao); gl.drawArrays(gl.TRIANGLES, 0, obj.n); }
-    let fbSomb = null, txSomb = null; const TAM_SOMB = 2048, mLVP = new Float32Array(16), mInvVP = new Float32Array(16);
+    let blurAtual = 0, fbSomb = null, txSomb = null; const TAM_SOMB = 2048, mLVP = new Float32Array(16), mInvVP = new Float32Array(16);
     function inv4(o, m) {
       const a = m, b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6];
       const b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
@@ -10289,9 +10342,13 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.uniform1f(pu.uReal, realAtual ? 1 : 0);
       gl.uniform1f(pu.uQP, P3.qualAtual());
       gl.uniform3f(pu.uCamPos, cm.pos[0], cm.pos[1], cm.pos[2]);
+      { const alvoB = estado === 'jogando' ? Math.max(0, Math.min(1, (Math.abs(car.v || 0) * 0.2 - 50) / 150)) : 0; blurAtual += (alvoB - blurAtual) * Math.min(1, 4 * dt);
+        gl.uniform1f(pu.uBlur, P3.qualAtual() >= 1 ? blurAtual : 0); }
+      gl.uniform3fv(pu.uSolP, luzD); gl.uniform3fv(pu.uSolH, solH);
+      gl.uniform4f(pu.uFarolJ, car.x - cm.pos[0], car.y - cm.pos[2], Math.sin(car.h), -Math.cos(car.h)); gl.uniform1f(pu.uFarolY, 22 - cm.pos[1]);
       gl.uniform1f(pu.uTemSomb, temSomb ? 1 : 0);
       gl.uniform1f(pu.uNoiteP, HH.noite);
-      if (realAtual || P3.qualAtual() >= 2) { inv4(mInvVP, mVP); gl.uniformMatrix4fv(pu.uInvVP, false, mInvVP); gl.uniformMatrix4fv(pu.uVPp, false, mVP); }
+      if (realAtual || P3.qualAtual() >= 1) { inv4(mInvVP, mVP); gl.uniformMatrix4fv(pu.uInvVP, false, mInvVP); gl.uniformMatrix4fv(pu.uVPp, false, mVP); }
       if (temSomb) {
         gl.uniformMatrix4fv(pu.uLVP, false, mLVP); gl.uniform3fv(pu.uSolP, luzD);
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, txSomb); gl.uniform1i(pu.uSombra, 5);
@@ -10387,7 +10444,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.cor); gl.uniform1i(pu.uCor, 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, f.nrm); gl.uniform1i(pu.uNrm, 1);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, f.prof); gl.uniform1i(pu.uProf, 2);
-            gl.uniform1f(pu.uNear, 3); gl.uniform1f(pu.uReal, 0); gl.uniform1f(pu.uQP, 0); gl.uniform1f(pu.uTemSomb, 0);
+            gl.uniform1f(pu.uNear, 3); gl.uniform1f(pu.uReal, 0); gl.uniform1f(pu.uQP, 0); gl.uniform1f(pu.uBlur, 0); gl.uniform1f(pu.uTemSomb, 0);
             usarMalha(triTela);
             gl.activeTexture(gl.TEXTURE0);
             f.pronto = true;
