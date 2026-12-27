@@ -1324,7 +1324,7 @@ function passoRacha(v, p, L, dt, jog, rng) {
     if (R.erro > 0) { R.erro -= dt; vDes *= 0.7; }
     let res = null;
     if (g > FUGA_RACHA) res = 'perdeu'; else if (g < -FUGA_RACHA) res = 'ganhou';
-    else if (R.t > 60) res = g > 0 ? 'perdeu' : 'ganhou';
+    else if (R.t > 60 && (Math.abs(g) >= 900 || R.t > 120)) res = g > 0 ? 'perdeu' : 'ganhou';   // no tempo, só decide com vantagem clara (senão segue até alguém abrir)
     if (res) {
       R.modo = 'sai'; R.res = res; v.alerta = 1.6;
       R.cruz = res === 'perdeu' ? NV.vmax : Math.max(200, jog.v * 0.6);
