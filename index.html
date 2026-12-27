@@ -8725,7 +8725,7 @@ uniform vec2 uNevoa; uniform float uTempo, uNoite, uFreio, uAceso;
 uniform vec4 uFarolJ; uniform float uFreioChao;
 uniform sampler2D uAtlas;
 uniform vec4 uPixo; uniform float uArte;
-uniform float uReal; uniform vec4 uSomb[12]; uniform vec2 uSombT[12]; uniform int uNSomb; uniform float uQ;
+uniform float uReal; uniform vec4 uSomb[12]; uniform vec2 uSombT[12]; uniform int uNSomb; uniform float uQ; uniform vec2 uFade;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 const float TM = 6.2831853 / 4800.0;
 float h12(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -9024,6 +9024,11 @@ void main() {
   } else if (m == 23) {
     if (bayer4(gl_FragCoord.xy) > vExtra / 127.0) discard;
     emis = 0.6;
+  }
+  if (uFade.x > 0.0) {
+    // pórtico, placa ou ponte entre a câmera e o carro: fica vazado (pontilhado) em vez de cobrir a tela
+    float dc = length(vRel);
+    if (vRel.y + uFade.y > 40.0 && dc < uFade.x * 0.85 && bayer4(gl_FragCoord.xy) > smoothstep(uFade.x * 0.5, uFade.x * 0.85, dc)) discard;
   }
   float d = dot(n, uSol);
   float band = d > 0.7 ? 1.06 : d > 0.4 ? 0.9 : d > 0.05 ? 0.66 : 0.36;
@@ -10033,6 +10038,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.uniform1f(c.uFreio, 0);
       gl.uniform1f(c.uReal, realAtual ? 1 : 0);
       gl.uniform1f(c.uQ, P3.qualAtual());
+      gl.uniform2f(c.uFade, (!cm.p1 && estado === 'jogando') ? Math.hypot(car.x - cm.pos[0], cm.pos[1], car.y - cm.pos[2]) : 0, cm.pos[1]);
       if (realAtual) {
         const L = sombrasUso.slice().sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1])).slice(0, 12), A = new Float32Array(48), B = new Float32Array(24);
         L.forEach((q, i) => { A.set([q[0], q[1], q[2], q[3]], i * 4); B.set([q[4], q[5]], i * 2); });
