@@ -8783,7 +8783,7 @@ void main() {
       float dq = 1.0 - smoothstep(600.0, 2200.0, length(vRel));
       float tr = exp(-pow((fu - 0.34) / 0.05, 2.0)) + exp(-pow((fu - 0.66) / 0.05, 2.0));
       tr *= 0.55 + 0.45 * vn(vec2(v / 55.0, fu * 4.0 + floor(u * fx) * 7.0));
-      float crack = 1.0 - smoothstep(0.0, 0.014, abs(vn(P.xz / 6.5) - 0.5));
+      float crack = (1.0 - smoothstep(0.0, 0.0075, abs(vn(P.xz / 6.5) - 0.5))) * smoothstep(0.5, 0.72, vn(P.xz / 21.0 + 5.0));
       float ruido = fbm(P.xz / 26.0) * 0.6 + fbm(P.xz / 5.0) * 0.4;
       base *= (0.9 + 0.22 * ruido) * (1.0 - 0.07 * tr) * (1.0 - 0.28 * crack * dq);
       hb = dq * (1.6 * (ruido - 0.5) - 1.1 * tr - 0.9 * crack);
@@ -9042,7 +9042,13 @@ void main() {
       n2 = normalize(abs(det) * n - sign(det) * (dhx * r1 + dhy * r2));
       band = clamp(band + clamp((dot(n2, uSol) - d) * (uQ > 1.5 ? 0.7 : 0.5), -0.25, 0.25), 0.2, 1.2);
     } }
-  vec3 col = base * mix(uSombra, uLuz, band);
+  vec3 sh0 = uSombra;
+  if (uQ > 0.5) {
+    // luz do céu: a parte na sombra pega a cor do céu (azulada pra cima, quente no horizonte) e um pouco de luz de baixo
+    vec3 sky = mix(uCeuH, uCeuT, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+    sh0 = mix(sh0, sh0 * sky / max(dot(sky, vec3(0.333)), 0.25), uQ > 1.5 ? 0.4 : 0.25) * (0.92 + 0.14 * max(n.y, 0.0));
+  }
+  vec3 col = base * mix(sh0, uLuz, band);
   if ((uReal > 0.5 || uQ > 0.5) && brilho > 0.0) {
     float qs = uReal > 0.5 ? 1.0 : (uQ > 1.5 ? 0.75 : 0.5);
     // verniz/vidro/cromo: brilho do sol e o céu refletido (mais forte de raspão)
@@ -9101,7 +9107,7 @@ precision highp float;
 in vec2 vNdc;
 uniform mat3 uRotInv; uniform vec2 uTan;
 uniform vec3 uCeuT, uCeuH, uBrilho, uSolH, uCorSol, uCidade;
-uniform float uTempo, uNoite, uNuvens, uDisco;
+uniform float uTempo, uNoite, uNuvens, uDisco, uQ;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 float h11(float p) { return fract(sin(p * 127.1) * 43758.5453); }
 float h12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -9119,12 +9125,25 @@ void main() {
   vec3 c = mix(uCeuH, uCeuT, smoothstep(0.0, 0.5, el));
   float sd = max(0.0, dot(d, uSolH));
   c = mix(c, uBrilho, pow(sd, 8.0) * 0.65);
+  if (uQ > 0.5) {
+    // céu mais rico: faixa de brilho no horizonte (mais forte do lado do sol) e halo do sol em dois tamanhos
+    float hz = exp(-abs(el) * 8.0);
+    c = mix(c, uBrilho, hz * (0.18 + 0.5 * pow(sd, 2.0)) * 0.6);
+    c += uCorSol * (pow(sd, 60.0) * 0.45 + pow(sd, 400.0) * 0.5) * (1.0 - uNoite);
+    c = mix(c, c * vec3(0.9, 0.93, 1.05), smoothstep(0.35, 0.9, el) * 0.5);
+  }
   if (uDisco > 0.0) { if (sd > 0.9988) c = uCorSol; else if (sd > 0.9972) c = mix(c, uCorSol, 0.55); }
   if (el > 0.01) {
     vec2 q = d.xz / (el + 0.12) * 1.6 + vec2(uTempo * 0.006, 0.0);
     float nv = fbm(q);
     float k = smoothstep(0.56, 0.7, nv) * uNuvens;
     vec3 cn = mix(mix(uCeuH, vec3(1.0), 0.35), uBrilho, pow(sd, 3.0) * 0.6);
+    if (uQ > 0.5) {
+      // nuvem iluminada: o lado do sol brilha (borda prateada) e o lado oposto escurece
+      float nv2 = fbm(q + normalize(uSolH.xz + vec2(1e-4)) * 0.14);
+      cn *= 1.0 - 0.32 * clamp((nv2 - nv) * 4.0, 0.0, 1.0);
+      cn += uBrilho * 0.5 * clamp((nv - nv2) * 6.0, 0.0, 1.0) * (0.3 + pow(sd, 2.0));
+    }
     c = mix(c, cn, k * 0.75);
     if (nv > 0.7 && nv < 0.73) c = mix(c, cn * 0.9, uNuvens * 0.5);
   }
@@ -9145,7 +9164,7 @@ void main() {
     const FS_POS = `#version 300 es
 precision highp float;
 uniform sampler2D uCor, uNrm, uProf, uLutA, uLutB;
-uniform float uNear, uFar, uMixLut, uForca, uTV, uReal;
+uniform float uNear, uFar, uMixLut, uForca, uTV, uReal, uQP;
 uniform mat4 uInvVP, uLVP, uVPp; uniform sampler2D uSombra; uniform vec3 uSolP; uniform float uTemSomb, uNoiteP;
 out vec4 o;
 float h12(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -9153,6 +9172,20 @@ float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar 
 float bayer4(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int b[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(b[i.y * 4 + i.x]) + 0.5) / 16.0; }
 vec3 dec(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.0); n.x += n.x >= 0.0 ? -t : t; n.y += n.y >= 0.0 ? -t : t; return normalize(n); }
 vec3 lut(sampler2D L, vec3 c) { ivec3 i = ivec3(clamp(c, 0.0, 1.0) * 31.0 + 0.5); return texelFetch(L, ivec2(i.r + i.b * 32, i.g), 0).rgb; }
+const vec2 PD[12] = vec2[12](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621), vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+// sombra suave: acha quem bloqueia e a que distância; quanto mais longe do objeto, mais larga a penumbra
+float sombraSol(vec3 lc, float bias) {
+  vec2 tx = 1.0 / vec2(textureSize(uSombra, 0));
+  float ang = h12(gl_FragCoord.xy) * 6.2831853; mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  float zb = 0.0, nb = 0.0;
+  for (int i = 0; i < 6; i++) { float d = texture(uSombra, lc.xy + R * PD[i] * tx * 6.0).r; if (d < lc.z - bias) { zb += d; nb += 1.0; } }
+  if (nb < 0.5) return 0.0;
+  float dz = (lc.z - zb / nb) * 7000.0;
+  float rad = clamp(1.0 + dz * 0.02, 1.0, 5.5);
+  float sh = 0.0;
+  for (int i = 0; i < 12; i++) sh += lc.z - bias > texture(uSombra, lc.xy + R * PD[i] * tx * rad).r ? 1.0 : 0.0;
+  return sh / 12.0;
+}
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), tam = textureSize(uCor, 0);
   vec3 c = texelFetch(uCor, p, 0).rgb;
@@ -9184,6 +9217,32 @@ void main() {
     edge *= 1.0 - smoothstep(0.3, 0.75, nm.b);
     if (m == 30 || m == 31 || m == 32) edge = 0.0;   // luz (LED, janelas acesas, estais) não leva contorno de nanquim
   }
+  if (uQP > 0.5 && m != 255 && m != 30 && m != 31 && m != 32 && m != 16) {
+    // oclusão de ambiente: quanto mais coisa "mais perto" em volta do pixel, mais escuro (cantos, embaixo do carro, pé de poste e de árvore)
+    float zc = lin(texelFetch(uProf, p, 0).r);
+    float rpx = clamp(170.0 / zc, 1.5, uQP > 1.5 ? 11.0 : 8.0);
+    float ocl = 0.0, rot = h12(vec2(p) * 0.37) * 6.2831853;
+    int nT = uQP > 1.5 ? 12 : 8;
+    for (int i = 0; i < 12; i++) {
+      if (i >= nT) break;
+      float a = rot + float(i) * 2.399963, r = rpx * (0.35 + 0.65 * fract(float(i) * 0.618 + 0.13));
+      ivec2 q = clamp(p + ivec2(cos(a) * r, sin(a) * r), ivec2(0), tam - 1);
+      float dd = zc - lin(texelFetch(uProf, q, 0).r);
+      ocl += smoothstep(zc * 0.004 + 1.0, zc * 0.02 + 6.0, dd) * (1.0 - smoothstep(zc * 0.12 + 30.0, zc * 0.3 + 90.0, dd));
+    }
+    c *= 1.0 - 0.4 * ocl / float(nT);
+  }
+  if (uReal < 0.5 && uQP > 1.5 && uTemSomb > 0.5 && m != 255 && m != 30 && m != 31 && m != 32 && m != 16) {
+    // sombra do sol também no visual pixel (qualidade alta)
+    float dz0 = texelFetch(uProf, p, 0).r;
+    vec4 w0 = uInvVP * vec4((vec2(p) + 0.5) / vec2(tam) * 2.0 - 1.0, dz0 * 2.0 - 1.0, 1.0); w0 /= w0.w;
+    vec4 lp0 = uLVP * vec4(w0.xyz, 1.0); vec3 lc0 = lp0.xyz * 0.5 + 0.5;
+    if (lc0.x > 0.0 && lc0.x < 1.0 && lc0.y > 0.0 && lc0.y < 1.0 && lc0.z < 1.0) {
+      vec3 nn0 = dec(nm.rg); float nl0 = dot(nn0, uSolP), bias0 = 0.0008 + 0.0025 * (1.0 - clamp(nl0, 0.0, 1.0));
+      float lit0 = clamp(nl0 * 3.0, 0.0, 1.0) * (1.0 - nm.b);
+      if (lit0 > 0.01) c *= mix(1.0, 0.64, sombraSol(lc0, bias0) * lit0);
+    }
+  }
   if (uReal > 0.5) {
     // gráfico realista: só um contorno bem fraco na silhueta, sem paleta e sem pontilhado; curva de tom de filme
     if (edge > 0.75) c *= 0.8;
@@ -9211,9 +9270,7 @@ void main() {
       vec4 lp = uLVP * vec4(w.xyz, 1.0); vec3 lc = lp.xyz * 0.5 + 0.5;
       if (lc.x > 0.0 && lc.x < 1.0 && lc.y > 0.0 && lc.y < 1.0 && lc.z < 1.0) {
         vec3 nn = dec(nm.rg); float nl = dot(nn, uSolP), bias = 0.0008 + 0.0025 * (1.0 - clamp(nl, 0.0, 1.0));
-        vec2 tx = 1.0 / vec2(textureSize(uSombra, 0)); float sh = 0.0;
-        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += lc.z - bias > texture(uSombra, lc.xy + vec2(float(i), float(j)) * tx * 1.3).r ? 1.0 : 0.0;
-        sh /= 9.0;
+        float sh = sombraSol(lc, bias);
         float lit = clamp(nl * 3.0, 0.0, 1.0) * (1.0 - nm.b);
         c *= mix(1.0, 0.56, sh * lit);
       }
@@ -9871,7 +9928,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbCena);
       gl.viewport(0, 0, RW, RH);
       gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      gravadas.length = 0; gravando = !!realAtual;
+      gravadas.length = 0; gravando = !!realAtual || P3.qualAtual() >= 2;
       gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
       // céu
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -9882,7 +9939,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       const tY = Math.tan(fov / 2);
       gl.uniform2f(u.uTan, tY * asp, tY);
       gl.uniform3fv(u.uCeuT, HH.ceuT); gl.uniform3fv(u.uCeuH, HH.ceuH); gl.uniform3fv(u.uBrilho, HH.brilho); gl.uniform3fv(u.uCorSol, HH.corSol); gl.uniform3fv(u.uCidade, HH.cidade);
-      gl.uniform3fv(u.uSolH, solH); gl.uniform1f(u.uTempo, tempo); gl.uniform1f(u.uNoite, HH.noite); gl.uniform1f(u.uNuvens, HH.nuvens); gl.uniform1f(u.uDisco, HH.disco);
+      gl.uniform3fv(u.uSolH, solH); gl.uniform1f(u.uTempo, tempo); gl.uniform1f(u.uNoite, HH.noite); gl.uniform1f(u.uNuvens, HH.nuvens); gl.uniform1f(u.uQ, P3.qualAtual()); gl.uniform1f(u.uDisco, HH.disco);
       usarMalha(triTela);
       // cena
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
@@ -10182,7 +10239,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
       gravando = false;
-      const temSomb = realAtual && desenharSombras(luzD);
+      const temSomb = (realAtual || P3.qualAtual() >= 2) && desenharSombras(luzD);
       // pós-processo: contorno + paleta + pontilhado
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbPos);
       gl.viewport(0, 0, RW, RH);
@@ -10198,9 +10255,10 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.uniform1f(pu.uForca, typeof window.__lut === 'number' ? window.__lut : 0.85);
       gl.uniform1f(pu.uTV, P3.visualArte() ? 1 : 0);
       gl.uniform1f(pu.uReal, realAtual ? 1 : 0);
+      gl.uniform1f(pu.uQP, P3.qualAtual());
       gl.uniform1f(pu.uTemSomb, temSomb ? 1 : 0);
       gl.uniform1f(pu.uNoiteP, HH.noite);
-      if (realAtual) { inv4(mInvVP, mVP); gl.uniformMatrix4fv(pu.uInvVP, false, mInvVP); gl.uniformMatrix4fv(pu.uVPp, false, mVP); }
+      if (realAtual || P3.qualAtual() >= 2) { inv4(mInvVP, mVP); gl.uniformMatrix4fv(pu.uInvVP, false, mInvVP); gl.uniformMatrix4fv(pu.uVPp, false, mVP); }
       if (temSomb) {
         gl.uniformMatrix4fv(pu.uLVP, false, mLVP); gl.uniform3fv(pu.uSolP, luzD);
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, txSomb); gl.uniform1i(pu.uSombra, 5);
@@ -10296,7 +10354,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.cor); gl.uniform1i(pu.uCor, 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, f.nrm); gl.uniform1i(pu.uNrm, 1);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, f.prof); gl.uniform1i(pu.uProf, 2);
-            gl.uniform1f(pu.uNear, 3); gl.uniform1f(pu.uReal, 0); gl.uniform1f(pu.uTemSomb, 0);
+            gl.uniform1f(pu.uNear, 3); gl.uniform1f(pu.uReal, 0); gl.uniform1f(pu.uQP, 0); gl.uniform1f(pu.uTemSomb, 0);
             usarMalha(triTela);
             gl.activeTexture(gl.TEXTURE0);
             f.pronto = true;
