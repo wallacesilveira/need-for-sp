@@ -7364,7 +7364,7 @@ function colideTrafego(TR, mc, agora) {
       }
       for (const v of P3.viadutos()) if (v.s >= s0 && v.s < s1) viaduto(m, v);
       for (const pa of P3.passarelas()) if (pa.s >= s0 && pa.s < s1) passarela(m, pa);
-      for (const ac of P3.acampamentos()) if (ac.s >= s0 && ac.s < s1) acampamento(m, ac);
+      for (const ac of P3.acampamentos()) if (ac.tipo !== 'rio' && ac.s >= s0 && ac.s < s1) acampamento(m, ac);   // sem acampamento na beira do rio
       margem(m, s0, s1);
       monotrilho(m, s0, s1);
       // cones e cavaletes da CET na obra
