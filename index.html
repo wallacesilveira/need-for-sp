@@ -9049,6 +9049,11 @@ void main() {
     sh0 = mix(sh0, sh0 * sky / max(dot(sky, vec3(0.333)), 0.25), uQ > 1.5 ? 0.4 : 0.25) * (0.92 + 0.14 * max(n.y, 0.0));
   }
   vec3 col = base * mix(sh0, uLuz, band);
+  if (uQ > 0.5 && m == 13) {
+    // folha contra a luz: o sol atravessa e acende o verde por dentro (quente, amarelado)
+    float bk = pow(max(-dot(vd, uSol), 0.0), 2.2) * (1.0 - smoothstep(0.0, 0.5, d));
+    col += base * vec3(1.15, 0.95, 0.4) * uLuz * bk * (uQ > 1.5 ? 0.9 : 0.6) * (1.0 - uNoite);
+  }
   if ((uReal > 0.5 || uQ > 0.5) && brilho > 0.0) {
     float qs = uReal > 0.5 ? 1.0 : (uQ > 1.5 ? 0.75 : 0.5);
     // verniz/vidro/cromo: brilho do sol e o céu refletido (mais forte de raspão)
@@ -9164,7 +9169,7 @@ void main() {
     const FS_POS = `#version 300 es
 precision highp float;
 uniform sampler2D uCor, uNrm, uProf, uLutA, uLutB;
-uniform float uNear, uFar, uMixLut, uForca, uTV, uReal, uQP;
+uniform float uNear, uFar, uMixLut, uForca, uTV, uReal, uQP; uniform vec3 uCamPos;
 uniform mat4 uInvVP, uLVP, uVPp; uniform sampler2D uSombra; uniform vec3 uSolP; uniform float uTemSomb, uNoiteP;
 out vec4 o;
 float h12(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -9172,6 +9177,7 @@ float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar 
 float bayer4(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int b[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(b[i.y * 4 + i.x]) + 0.5) / 16.0; }
 vec3 dec(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.0); n.x += n.x >= 0.0 ? -t : t; n.y += n.y >= 0.0 ? -t : t; return normalize(n); }
 vec3 lut(sampler2D L, vec3 c) { ivec3 i = ivec3(clamp(c, 0.0, 1.0) * 31.0 + 0.5); return texelFetch(L, ivec2(i.r + i.b * 32, i.g), 0).rgb; }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
 const vec2 PD[12] = vec2[12](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621), vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
 // sombra suave: acha quem bloqueia e a que distância; quanto mais longe do objeto, mais larga a penumbra
 float sombraSol(vec3 lc, float bias) {
@@ -9231,6 +9237,27 @@ void main() {
       ocl += smoothstep(zc * 0.004 + 1.0, zc * 0.02 + 6.0, dd) * (1.0 - smoothstep(zc * 0.12 + 30.0, zc * 0.3 + 90.0, dd));
     }
     c *= 1.0 - 0.4 * ocl / float(nT);
+  }
+  if (uReal < 0.5 && uQP > 1.5 && (m == 1 || m == 26)) {
+    // poças: trechos do asfalto molhado refletem carros, luzes e o céu (mais forte olhando de raspão)
+    float dz1 = texelFetch(uProf, p, 0).r;
+    vec4 w1 = uInvVP * vec4((vec2(p) + 0.5) / vec2(tam) * 2.0 - 1.0, dz1 * 2.0 - 1.0, 1.0); w1 /= w1.w;
+    vec2 wa = w1.xz + uCamPos.xz;
+    float mol = smoothstep(0.5, 0.78, vn(wa / 90.0 + 3.0) * 0.65 + vn(wa / 23.0) * 0.35);
+    vec3 dv = normalize(w1.xyz), rd = vec3(dv.x, -dv.y, dv.z);
+    float fr = pow(1.0 - clamp(-dv.y, 0.0, 1.0), 5.0);
+    vec3 rc = vec3(0.0); bool achou = false; float t = 6.0; vec2 uvU = vec2(-1.0);
+    if (mol > 0.02) for (int i = 0; i < 16; i++) {
+      vec3 q = w1.xyz + rd * t; vec4 cp = uVPp * vec4(q, 1.0);
+      if (cp.w <= 0.0) break;
+      vec2 uv = cp.xy / cp.w * 0.5 + 0.5;
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+      ivec2 pq = ivec2(uv * vec2(tam)); float ds = texelFetch(uProf, pq, 0).r; uvU = uv;
+      if (ds < 0.99999) { float ls = lin(ds); if (cp.w > ls + 1.0 && cp.w < ls + 40.0 + t * 0.15) { rc = texelFetch(uCor, pq, 0).rgb; achou = true; break; } }
+      t *= 1.4;
+    }
+    if (!achou && uvU.x >= 0.0) rc = texelFetch(uCor, ivec2(uvU * vec2(tam)), 0).rgb * 0.8;
+    if ((achou || uvU.x >= 0.0) && mol > 0.02) c = mix(c * (1.0 - 0.12 * mol), rc, (0.08 + 0.55 * fr) * mol * (1.0 - nm.b * 0.7));
   }
   if (uReal < 0.5 && uQP > 1.5 && uTemSomb > 0.5 && m != 255 && m != 30 && m != 31 && m != 32 && m != 16) {
     // sombra do sol também no visual pixel (qualidade alta)
@@ -10210,10 +10237,15 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       for (const f of fumaca) {
         const k = f.t / f.vida, r = (7 + f.r * 0.55) * (1 + k * 0.8);
         const tom = (Math.floor(f.x * 0.37 + f.y * 0.11) & 3);
-        const cor = tom === 0 ? [240, 238, 236] : tom === 1 ? [222, 220, 222] : [204, 202, 206];
-        billboard(f.x, 6 + k * 22 + r * 0.5, f.y, r, cor, MAT.fumaca, Math.max(0, 0.8 * (1 - k)));
+        const cor = f.fino ? [196, 184, 164] : tom === 0 ? [240, 238, 236] : tom === 1 ? [222, 220, 222] : [204, 202, 206];
+        if (f.fino) billboard(f.x, 3 + k * 14, f.y, r * 0.55, cor, MAT.fumaca, Math.max(0, 0.42 * (1 - k)));
+        else billboard(f.x, 6 + k * 22 + r * 0.5, f.y, r, cor, MAT.fumaca, Math.max(0, 0.8 * (1 - k)));
       }
-      for (const f of faiscas) billboard(f.x, 12 + f.t * 30, f.y, 0.9, [255, 214, 90], MAT.faisca, 1);
+      for (const f of faiscas) {
+        const hq = P3.qualAtual() >= 1, yy = hq ? Math.max(2, 12 + f.t * 34 - f.t * f.t * 150) : 12 + f.t * 30;
+        billboard(f.x, yy, f.y, 0.9, [255, 214, 90], MAT.faisca, 1);
+        if (hq) for (let j = 1; j <= 2; j++) billboard(f.x - f.vx * 0.014 * j, yy + j * 0.8, f.y - f.vy * 0.014 * j, 0.9 * (1 - 0.3 * j), [255, 160 - 30 * j, 50], MAT.faisca, 0.75 - 0.3 * j);
+      }
       // linhas de vento (acima de 120 km/h)
       {
         const kmh = Math.abs(car.v || 0) * 0.2, kv2 = estado === 'jogando' ? Math.max(0, Math.min(1, (kmh - 120) / 80)) : 0;
@@ -10256,6 +10288,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.uniform1f(pu.uTV, P3.visualArte() ? 1 : 0);
       gl.uniform1f(pu.uReal, realAtual ? 1 : 0);
       gl.uniform1f(pu.uQP, P3.qualAtual());
+      gl.uniform3f(pu.uCamPos, cm.pos[0], cm.pos[1], cm.pos[2]);
       gl.uniform1f(pu.uTemSomb, temSomb ? 1 : 0);
       gl.uniform1f(pu.uNoiteP, HH.noite);
       if (realAtual || P3.qualAtual() >= 2) { inv4(mInvVP, mVP); gl.uniformMatrix4fv(pu.uInvVP, false, mInvVP); gl.uniformMatrix4fv(pu.uVPp, false, mVP); }
@@ -13385,6 +13418,14 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
         fumaca.push({ x: r.x, y: r.y, vx: (Math.random() - 0.5) * 40 - Math.sin(car.a) * 40, vy: (Math.random() - 0.5) * 40 + Math.cos(car.a) * 40, r: 7, vida: 0.7 + Math.random() * 0.4, t: 0 });
       }
     } else rodaAnt = null;
+    if (typeof P3 !== 'undefined' && P3.qualAtual && P3.qualAtual() >= 1 && !(drift > 12 || freandoForte) && (car.vel || 0) > 260) {
+      // poeira fina levantada pelas rodas em velocidade
+      const pr = Math.min(0.28, ((car.vel || 0) - 260) / 2600);
+      for (const r of rodas) if (Math.random() < pr) {
+        if (fumaca.length > 140) fumaca.shift();
+        fumaca.push({ x: r.x, y: r.y, vx: (Math.random() - 0.5) * 30 - Math.cos(car.h) * 20, vy: (Math.random() - 0.5) * 30 - Math.sin(car.h) * 20, r: 2.2, vida: 0.35 + Math.random() * 0.3, t: 0, fino: true });
+      }
+    }
     if (driftando && m.muro < 12) {
       const sg = Math.sign(m.lat) || 1, nx = Math.cos(m.p.th) * sg, ny = Math.sin(m.p.th) * sg;
       for (let i = 0; i < 2; i++) soltarFaisca(car.x + nx * 21, car.y + ny * 21, 1);
