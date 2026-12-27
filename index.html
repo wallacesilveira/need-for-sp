@@ -1153,7 +1153,7 @@ function passoFisicaPedais(c, cfg, direcao, v, dt, P) {
     const kv = Math.min(1, Math.max(0, v / 1250));
     const psiMax = (0.36 - 0.06 * kv) * aderencia;                     // ângulo máximo do bico: ~20° devagar, ~17° a 250 km/h
     const K_BICO = 5.5 + 3 * kv;                                        // rapidez do bico (1/s): mais ligeiro em alta
-    const hAntes = c.h === undefined ? p.th + (c.pS || 0) + (c.pC || 0) : c.h, psiAntes = (c.pS || 0) + (c.pC || 0);
+    const hAntes = c.Hp === undefined ? p.th + (c.pS || 0) + (c.pC || 0) : c.Hp;
     // o bico tem 2 partes: pS = a virada do volante (volta a zero quando solta: endireita sozinho, como no Traffic Racer)
     //                     pC = o erro que a CURVA da pista criou (não some sozinho: você tem que virar pra corrigir)
     c.pS = c.pS || 0; c.pC = c.pC || 0;
@@ -1174,10 +1174,12 @@ function passoFisicaPedais(c, cfg, direcao, v, dt, P) {
     c.psi = Math.max(-0.5, Math.min(0.5, c.pS + c.pC));
     c.gLat = Math.min(1, Math.abs(dTh / Math.max(dt, 1e-4)) / KC * (Math.abs(direcao) > 0.6 ? 1 : 0.7));   // curva no limite: pneu canta
     c.vLat = v * Math.sin(c.psi);
-    c.a = c.h = q2.th + c.psi; c.bico = c.psi;
+    // o movimento usa o ângulo cheio (psi), mas a carroceria só mostra uma parte: carro de verdade quase não "entorta" ao trocar de faixa
+    c.Hp = q2.th + c.psi;
+    c.a = c.h = q2.th + c.psi * 0.35; c.bico = c.psi * 0.35;
     // o carro gira em torno do eixo TRASEIRO (como de verdade): o meio do carro anda pro lado da curva, a traseira não varre pro lado contrário
-    const dH = angDiff(c.h, hAntes);
-    if (Math.abs(dH) < 0.5) { const bra = (c.hl0 || 34) * 0.65; c.x += Math.cos(c.h) * bra * dH; c.y += Math.sin(c.h) * bra * dH; }
+    const dH = angDiff(c.Hp, hAntes);
+    if (Math.abs(dH) < 0.5) { const bra = (c.hl0 || 34) * 0.65; c.x += Math.cos(c.Hp) * bra * dH; c.y += Math.sin(c.Hp) * bra * dH; }
     c.v = v; c.dist += v * dt;
     return;
   }
@@ -12481,7 +12483,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       online.enviaT = agora;
       decidirLider(mc);
       const cc = garagem.carros[garagem.atual] || {};
-      const msg = { i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual, tv: 1, L: TR_ON.lider || 0 };
+      const msg = { i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 0.35 * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual, tv: 1, L: TR_ON.lider || 0 };
       if (!TR_ON.lider && TR_ON.extras.length) { msg.tr = montarSnap(TR_ON.extras); msg.cob = TR_ON.extras.map((x) => x.id); }
       try { online.canal.enviar(msg); } catch (e) {}
     }
@@ -12912,6 +12914,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
   // ===== câmbio de 6 marchas (o som do motor segue ele) =====
   const MARCHAS = [0, 60, 100, 140, 180, 220, 262];   // km/h no corte (8.200 rpm) de cada marcha
   const V_TOPO = 1250; // 250 km/h (no jogo, km/h = px/s × 0,2)
+  const V_MAX = 1400;  // 280 km/h: dos 250 aos 280 sobe só 1 km/h por segundo (5 px/s)
   let vacuo = 0;
   // carro de ~1.250 kg, ~220 Nm de pico: 0-100 em ~6 s, 150 em ~11 s, 200 em ~20 s, 230 em ~30 s, 250 em ~43 s
   const MASSA = 1250, TORQUE = 220, CDA = 0.6, ROLAMENTO = 0.012, ADERENCIA_MAX = 5.2, M_PARA_PX = 18; // 1 m/s = 3,6 km/h = 18 px/s
@@ -12951,6 +12954,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     }
     cambio.marcha = m;
     let alvo = rpmNa(m);
+    if (m === 6) alvo = Math.min(alvo, CORTE);   // acima de 262 km/h fica no corte
     if (cambio.batendo > 0) alvo = CORTE + 150;
     if (acel && m === 1 && kmh < 28) alvo = Math.max(alvo, 3000 + kmh * 70); // embreagem patinando na saída
     cambio.rpm += (alvo - cambio.rpm) * Math.min(1, (cambio.troca > 0 ? 26 : 16) * h);
@@ -13411,7 +13415,8 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
         if (pedal.freio) car.vel = Math.max(0, car.vel - 430 * h);
         else if (pedal.acel) {
           const capV = V_TOPO * (vacuo > 0 ? 1.08 : 1);
-          car.vel = car.vel > capV ? Math.max(capV, car.vel - 90 * h) : Math.min(capV, car.vel + (forcaMotor() - arrasto() + (vacuo > 0 ? 170 : 0)) * h);
+          if (!(vacuo > 0) && car.vel >= V_TOPO) car.vel = car.vel > V_MAX ? Math.max(V_MAX, car.vel - 90 * h) : Math.min(V_MAX, car.vel + 5 * h);
+          else car.vel = car.vel > capV ? Math.max(capV, car.vel - 90 * h) : Math.min(capV, car.vel + (forcaMotor() - arrasto() + (vacuo > 0 ? 170 : 0)) * h);
         }
         else if (car.parado) car.vel = 0;
         else car.vel = car.vel > 100 ? Math.max(100, car.vel - (38 + 6e-5 * car.vel * car.vel) * h) : Math.min(100, car.vel + 90 * h);
