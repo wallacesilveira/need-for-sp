@@ -686,6 +686,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
         <button id="cam1p" class="modo-op" type="button" role="radio" aria-checked="false">1ª pessoa</button>
       </div>
       <small>Longe mostra mais a paisagem. Também dá pra trocar no jogo, no botão do olho embaixo do pause.</small>
+      <span class="ajuste-rot">Qualidade gráfica</span>
+      <div class="modo" role="radiogroup" aria-label="Qualidade gráfica">
+        <button id="qAuto" class="modo-op" type="button" role="radio" aria-checked="true">Auto</button>
+        <button id="qBaixa" class="modo-op" type="button" role="radio" aria-checked="false">Baixa</button>
+        <button id="qMedia" class="modo-op" type="button" role="radio" aria-checked="false">Média</button>
+        <button id="qAlta" class="modo-op" type="button" role="radio" aria-checked="false">Alta</button>
+      </div>
+      <small>Auto baixa sozinho se o jogo ficar pesado. Mais alta = mais relevo, brilho e detalhe no asfalto, nos prédios e no carro.</small>
     </div>
     <div class="ajuste-cam">
       <span class="ajuste-rot">Som</span>
@@ -8717,12 +8725,13 @@ uniform vec2 uNevoa; uniform float uTempo, uNoite, uFreio, uAceso;
 uniform vec4 uFarolJ; uniform float uFreioChao;
 uniform sampler2D uAtlas;
 uniform vec4 uPixo; uniform float uArte;
-uniform float uReal; uniform vec4 uSomb[12]; uniform vec2 uSombT[12]; uniform int uNSomb;
+uniform float uReal; uniform vec4 uSomb[12]; uniform vec2 uSombT[12]; uniform int uNSomb; uniform float uQ;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 const float TM = 6.2831853 / 4800.0;
 float h12(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
 float rn(vec2 p) { return uReal > 0.5 ? vn(p) : h12(floor(p)); }
+float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * vn(p); p = p * 2.03 + 17.0; a *= 0.5; } return s / 0.875; }
 float bayer4(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int b[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(b[i.y * 4 + i.x]) + 0.5) / 16.0; }
 // concreto velho: manchas de umidade, escorrido, sujeira e limo perto do chão, rachaduras
 vec3 desgaste(vec3 b, float u, float y, bool parede) {
@@ -8760,6 +8769,7 @@ void main() {
   float emis = 0.0;
   vec3 P = vPat;
   float brilho = 0.0;   // gráfico realista: 1 = verniz da pintura, 2 = vidro, 3 = cromo
+  float hb = 0.0, rug = 1.0;   // qualidade: altura pro relevo (mapa de normais) e rugosidade (1 = fosco)
   if (m == 1 || m == 26) {
     base *= 0.93 + 0.12 * rn(P.xz / 3.0);
     if (uReal > 0.5) {
@@ -8769,10 +8779,21 @@ void main() {
     }
     float fx = max(1.0, floor(vExtra + 0.5)), u = vUv.x, v = vUv.y, fu = fract(u * fx);
     if (abs(fu - 0.3) < 0.08 || abs(fu - 0.7) < 0.08) base *= 0.93;
+    if (uQ > 0.5) {
+      float dq = 1.0 - smoothstep(600.0, 2200.0, length(vRel));
+      float tr = exp(-pow((fu - 0.34) / 0.05, 2.0)) + exp(-pow((fu - 0.66) / 0.05, 2.0));
+      tr *= 0.55 + 0.45 * vn(vec2(v / 55.0, fu * 4.0 + floor(u * fx) * 7.0));
+      float crack = 1.0 - smoothstep(0.0, 0.014, abs(vn(P.xz / 6.5) - 0.5));
+      float ruido = fbm(P.xz / 26.0) * 0.6 + fbm(P.xz / 5.0) * 0.4;
+      base *= (0.9 + 0.22 * ruido) * (1.0 - 0.07 * tr) * (1.0 - 0.28 * crack * dq);
+      hb = dq * (1.6 * (ruido - 0.5) - 1.1 * tr - 0.9 * crack);
+      rug = 0.9 - 0.4 * tr - 0.2 * smoothstep(0.62, 0.8, vn(P.xz / 34.0));
+    }
     float lw = 0.0075 * 4.0 / fx;
     bool linha = u < 0.013 || u > 0.987;
     for (int i = 1; i < 5; i++) { if (float(i) >= fx) break; if (abs(u - float(i) / fx) < lw && fract(v / 160.0) < 0.45) linha = true; }
     if (linha) base = vec3(0.86, 0.85, 0.80) * (uReal > 0.5 ? 0.9 + 0.1 * h12(floor(P.xz / 1.3)) : 1.0);
+    if (linha && uQ > 0.5) { hb *= 0.3; rug = 0.7; }
     // olho de gato nas linhas (gráfico realista)
     if (uReal > 0.5) for (int i = 1; i < 5; i++) { if (float(i) >= fx) break; float dv = mod(v + 80.0, 160.0); if (abs(u - float(i) / fx) < lw * 0.9 && dv < 3.5) { base = vec3(0.95, 0.9, 0.7); emis = max(emis, 0.35 + 0.5 * uNoite); } }
     if (uNoite > 0.0) {
@@ -8786,6 +8807,7 @@ void main() {
   } else if (m == 2) {
     base *= 0.88 + 0.22 * rn(P.xz / 6.0);
     if (rn(P.xz / 48.0) > 0.7) base *= 0.9;
+    if (uQ > 0.5) { float r2 = fbm(P.xz / 18.0); base *= 0.9 + 0.2 * r2; hb = (1.0 - smoothstep(600.0, 1800.0, length(vRel))) * 1.2 * (r2 - 0.5); rug = 0.85; }
   } else if (m == 13) {
     base *= 0.86 + 0.24 * h12(floor(P.xz / 4.0) + floor(P.y / 4.0));
   } else if (m == 14) {
@@ -8796,6 +8818,7 @@ void main() {
     float u = dot(P, dir);
     if (uArte > 0.5) base = desgaste(base, parede ? u : P.x + P.z * 0.37, P.y, parede);
     else base *= 0.95 + 0.08 * h12(floor(P.xz / 5.0) + floor(P.y / 5.0));
+    if (uQ > 0.5) { float wq = vn(vec2(u / 9.0, P.y / 9.0)) * 0.7 + vn(vec2(u / 2.4, P.y / 2.4)) * 0.3; base *= 0.92 + 0.16 * wq; hb = (1.0 - smoothstep(500.0, 1600.0, length(vRel))) * 1.4 * (wq - 0.5); rug = 0.92; }
     if (parede && P.y > 2.0 && P.y < 32.0) {
       vec4 px = pixo(u, P.y, 2.0, length(vRel));
       if (px.a > 0.5) base = mix(base, px.rgb, 0.88);
@@ -9012,15 +9035,28 @@ void main() {
     band = 0.36 + 0.74 * smoothstep(-0.35, 0.95, d) + 0.06 * n.y;
     if (m == 28) band = mix(1.0, band, 0.7);
   }
+  vec3 n2 = n;
+  { vec3 dpx = dFdx(vRel), dpy = dFdy(vRel); float dhx = dFdx(hb), dhy = dFdy(hb);
+    if (uQ > 0.5 && hb != 0.0) {
+      vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
+      n2 = normalize(abs(det) * n - sign(det) * (dhx * r1 + dhy * r2));
+      band = clamp(band + clamp((dot(n2, uSol) - d) * (uQ > 1.5 ? 0.7 : 0.5), -0.25, 0.25), 0.2, 1.2);
+    } }
   vec3 col = base * mix(uSombra, uLuz, band);
-  if (uReal > 0.5 && brilho > 0.0) {
+  if ((uReal > 0.5 || uQ > 0.5) && brilho > 0.0) {
+    float qs = uReal > 0.5 ? 1.0 : (uQ > 1.5 ? 0.75 : 0.5);
     // verniz/vidro/cromo: brilho do sol e o céu refletido (mais forte de raspão)
     float nv = max(dot(n, vd), 0.0), fr = pow(1.0 - nv, 4.0);
     vec3 r = reflect(-vd, n), ceu = mix(uCeuH, uCeuT, clamp(r.y * 1.6, 0.0, 1.0)) * (r.y < 0.0 ? 0.35 : 1.0);
     float k = brilho == 1.0 ? 0.05 + 0.45 * fr : brilho == 2.0 ? 0.18 + 0.6 * fr : 0.5 + 0.4 * fr;
-    col = mix(col, ceu * (brilho == 3.0 ? base * 1.4 : vec3(1.0)), k * (1.0 - uNoite * 0.6));
+    col = mix(col, ceu * (brilho == 3.0 ? base * 1.4 : vec3(1.0)), k * qs * (1.0 - uNoite * 0.6));
     float sp = pow(max(dot(n, normalize(uSol + vd)), 0.0), brilho == 2.0 ? 160.0 : 70.0);
-    col += uLuz * sp * (brilho == 2.0 ? 1.2 : 0.75) * (1.0 - uNoite * 0.7);
+    col += uLuz * sp * (brilho == 2.0 ? 1.2 : 0.75) * qs * (1.0 - uNoite * 0.7);
+  }
+  if (uQ > 0.5 && rug < 0.97) {
+    // rugosidade: asfalto polido pelos pneus e o concreto liso pegam brilho do sol de raspão; o resto é fosco
+    vec3 hv = normalize(uSol + vd); float nh = max(dot(n2, hv), 0.0), fr2 = pow(1.0 - max(dot(n2, vd), 0.0), 3.0);
+    col += uLuz * pow(nh, mix(260.0, 10.0, rug)) * (1.0 - rug) * (0.35 + 0.65 * fr2) * (uQ > 1.5 ? 1.1 : 0.7) * (1.0 - uNoite * 0.7);
   }
   if (uReal > 0.5 && n.y > 0.7 && (m == 1 || m == 26 || m == 23 || m == 2 || m == 19)) {
     // sombra macia embaixo de cada carro (no lugar da pontilhada)
@@ -9255,6 +9291,10 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     }
     // gráfico realista (prévia): resolução cheia, luz contínua, verniz, sombra macia
     const grafReal = () => window.__grafReal === true || store.get('drift_grafico', 'pixel') === 'real';
+    // qualidade gráfica: 0 baixa, 1 média, 2 alta; 'auto' começa na alta e desce sozinha se o jogo ficar pesado
+    P3.qualPref = () => { const q = window.__qual != null ? window.__qual : store.get('drift_qual', 'auto'); return q === 'baixa' || q === 0 ? 0 : q === 'media' || q === 1 ? 1 : q === 'alta' || q === 2 ? 2 : -1; };
+    P3.qualAuto = 2;
+    P3.qualAtual = () => { const p = P3.qualPref(); return p < 0 ? P3.qualAuto : p; };
     let realAtual = null, sombrasQ = [], sombrasUso = [];
     function redim() {
       const r = tela.getBoundingClientRect();
@@ -9855,6 +9895,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       gl.uniform2f(c.uNevoa, HH.nevoa[0], HH.nevoa[1]); gl.uniform1f(c.uTempo, tempo); gl.uniform1f(c.uTempoV, tempo); gl.uniform1f(c.uNoite, HH.noite); gl.uniform1f(c.uAceso, Math.max(HH.noite, hA === H3.tarde ? 0.9 : hA === H3.nublado ? 0.6 : 0.35));
       gl.uniform1f(c.uFreio, 0);
       gl.uniform1f(c.uReal, realAtual ? 1 : 0);
+      gl.uniform1f(c.uQ, P3.qualAtual());
       if (realAtual) {
         const L = sombrasUso.slice().sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1])).slice(0, 12), A = new Float32Array(48), B = new Float32Array(24);
         L.forEach((q, i) => { A.set([q[0], q[1], q[2], q[3]], i * 4); B.set([q[4], q[5]], i * 2); });
@@ -15368,13 +15409,17 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
   }
 
   // Laço principal
-  let ultimo = performance.now(), fpsMedia = 60, fpsT = 0;
+  let ultimo = performance.now(), fpsMedia = 60, fpsT = 0, lentoT = 0;
   function quadro(agora) {
     let dt = (agora - ultimo) / 1000;
     ultimo = agora;
     if (!(dt > 0)) dt = 1 / 60;
     if (dt > 0.1) dt = 0.1;
     fpsMedia = fpsMedia * 0.93 + (1 / dt) * 0.07;
+    if (typeof P3 !== 'undefined' && P3.qualPref && P3.qualPref() < 0 && cameraModo === '3d' && G) {
+      if (fpsMedia < 42) lentoT += dt; else lentoT = Math.max(0, lentoT - dt);
+      if (lentoT > 3 && P3.qualAuto > 0) { P3.qualAuto--; lentoT = 0; fpsMedia = 60; }
+    }
     atualizar(dt);
     if (cameraModo === '3d' && G) {
       try { G.quadro(dt); } catch (e) { console.error(e); G = null; aplicarCamera(); desenhar(); }
@@ -15459,6 +15504,10 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
   for (const [id, k] of CAMS) $(id).addEventListener('click', () => { if (typeof P3 !== 'undefined' && P3.trocarVisao) P3.trocarVisao(k); else store.set('drift_visao', k); aplicarCam(); });
   if (typeof P3 !== 'undefined') P3.aoTrocarVisao = aplicarCam;
   aplicarCam();
+  const QUALS = [['qAuto', 'auto'], ['qBaixa', 'baixa'], ['qMedia', 'media'], ['qAlta', 'alta']];
+  function aplicarQual() { const q = store.get('drift_qual', 'auto'); for (const [id, k] of QUALS) $(id).setAttribute('aria-checked', String(q === k)); }
+  for (const [id, k] of QUALS) $(id).addEventListener('click', () => { store.set('drift_qual', k); if (typeof P3 !== 'undefined') P3.qualAuto = 2; aplicarQual(); });
+  aplicarQual();
   $('aj-fps').addEventListener('change', (e) => { mostrarFps = e.target.checked; store.set('drift_fps', mostrarFps); $('fps').hidden = !mostrarFps; });
   $('btAjustes').addEventListener('click', () => { montarAjustes(); mostrarTela('ajustes'); });
 
