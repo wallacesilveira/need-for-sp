@@ -4628,6 +4628,15 @@ function colideTrafego(TR, mc, agora) {
       corpo: [[-45, 7], [-45, 13], [-38, 16], [-14, 21], [30, 23], [44, 22], [45, 16], [45, 7]],
       vidro: [[-15, 21], [-2, 31], [16, 31], [30, 23]], teto: [-1, 15, 31], pilarB: 9
     };
+    // rachador: um carro de verdade (os mesmos modelos do trânsito, com a lataria das ilustrações) com aerofólio
+    function corridaModelo(md, opts) {
+      const r = carroPerfil(md, opts);
+      const z = r.zT - 5, y = r.H * 0.66;
+      r.malha.caixa(0, y + 5, z, r.W * 0.9, 1.8, 9, PRETO, MAT.liso);
+      for (const s of [-1, 1]) r.malha.caixa(s * r.W * 0.3, y, z, 2, 6, 5, PRETO, MAT.liso);
+      return r;
+    }
+    P3.corridaModelo = corridaModelo;
     function corrida(cor) {
       const r = carroPerfil(PERFIL_CORRIDA, { L: 132, cc: { aro: 17, roda: 'preta' } });
       const z = r.zT - 8, y = r.H * 0.72;
@@ -9594,7 +9603,11 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
           ap = { chave: 'moto2|n' + vr + cap, fazer: () => P3.motoNaked(p, vr, cap), pintura: p };
         }
       }
-      else if (v.tipo === 'corrida') { ap = { chave: 'corrida', fazer: () => P3.corrida(), pintura: pick(CORES_CORRIDA3, 6) }; }   // cor não entrega o nível do corredor
+      else if (v.tipo === 'corrida') {
+        const id = pick(['sapao', 'astra', 'bolinha', 'sapao'], 53);
+        const op = (lod) => ({ id, L: 130 * MODELOS[id].L / 86, cc: { aro: MODELOS[id].padrao.aro + 1, roda: 'prata' }, extra: MODELOS[id].extra, taxi: false, semEscada: true, fotos: fotosTransito(id), lod });
+        ap = { chave: 'carro|' + id + '|corr', fazer: () => P3.corridaModelo(MODELOS[id], op(false)), fazerLod: () => P3.corridaModelo(MODELOS[id], op(true)), pintura: pick(CORES_CORRIDA3, 6) };
+      }   // cor não entrega o nível do corredor
       else {
         const taxi = Math.floor(h * 977) % 9 === 0, id = taxi ? 'voyage' : pick(PERFIS_TRANSITO, 131);
         const op = (lod) => ({ id, L: 130 * MODELOS[id].L / 86, cc: { aro: MODELOS[id].padrao.aro, roda: 'prata' }, extra: MODELOS[id].extra, taxi, semEscada: Math.floor(h * 31) % 3 !== 0, fotos: fotosTransito(id), lod });
