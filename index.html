@@ -4658,7 +4658,7 @@ function colideTrafego(TR, mc, agora) {
     // carros pintados com as ilustrações do Wallace (traseiras do Astra/Uno/Voyage recoloridas pra mesma cor do resto)
     // v92: altura como a do carro real na mesma escala do comprimento (o Clio estava baixo, o Astra alto)
     const FOTOS_CFG = { sapao: { tras: 'sapao_trasp', top: 'sapao_top', lado: 'sapao_lado', eixosLado: [0.18, 0.83], altura: 46 },
-      astra: { lofte: true, capF: 8.5, capT: 6.0, pDomo: 2.2, pcF: [0.43, 0.98], pcT: [0.645, 0.94], pcSai: 0.95, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 6.0, lantDobra: 9.0, tras: 'proc:astra', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 45 },
+      astra: { lofte: true, capF: 8.5, capT: 4.0, pDomo: 2.2, pcF: [0.43, 0.98], pcT: [0.645, 0.94], pcSai: 0.95, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 6.0, lantDobra: 3.5, tras: 'proc:astra', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 45 },
       escada: { lofte: true, capF: 2.6, capT: 1.6, pDomo: 3.4, pcF: [0.55, 0.98], pcT: [0.705, 0.82], pcSai: 0.7, escape: -1, coroa: [0.55, 1.1], farolDobra: 1.4, lantDobra: 1.4, tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 50, ladoV0: 0.215, trasV0: 0.214, ombroV: 0.497 },
       voyage: { lofte: true, capF: 4.0, capT: 2.6, pDomo: 2.8, pcF: [0.5, 0.98], pcT: [0.6, 0.93], pcSai: 0.45, pcAfina: true, escape: -1, coroa: [0.8, 2.6], farolDobra: 3.8, lantDobra: 4.2, tras: 'proc:voyage', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
       // v89: Clio com a lataria das ilustrações (a traseira é desenhada no código; não tem ilustração de trás)
@@ -5037,9 +5037,9 @@ function colideTrafego(TR, mc, agora) {
         const la0 = Rh(1.0), la1 = Rh(0.62), hh = la1 - la0;
         for (const sg of [-1, 1]) {
           const P = (x, y) => [sg < 0 ? x : w - x, y];
-          const pl = [P(6, la0 + 7), P(9, la0 + 1), P(33, la0), P(45, la1 - 1), P(10, la1 + 1), P(6, la1 - 7)];
+          const pl = [P(6, la0 + 7), P(9, la0 + 1), P(50, la0), P(64, la1 - 1), P(26, la1 + 1), P(6, la1 - 7)];
           forma(POL(pl), '#B0242A', false);
-          lanternaDet(g, POL(pl), { x0: sg < 0 ? 6 : w - 45, x1: sg < 0 ? 45 : w - 6, y0: la0, y1: la1 + 1, sg, s: 1,
+          lanternaDet(g, POL(pl), { x0: sg < 0 ? 6 : w - 64, x1: sg < 0 ? 64 : w - 6, y0: la0, y1: la1 + 1, sg, s: 1,
             faixas: [{ y0: la0 + hh * 0.03, y1: la0 + hh * 0.38, tipo: 'verm' }, { y0: la0 + hh * 0.40, y1: la0 + hh * 0.62, tipo: 'ambar' }, { y0: la0 + hh * 0.64, y1: la0 + hh * 0.78, tipo: 're' }, { y0: la0 + hh * 0.80, y1: la1 - 0.5, tipo: 'verm' }] });
           // fresta entre a tampa e a lanterna
           forma(POL([[cx + sg * 92, yV + 11], [cx + sg * 93.4, yV + 11], [cx + sg * 93.4, Rh(0.55)], [cx + sg * 92, Rh(0.55)]]), LINHA, false);
