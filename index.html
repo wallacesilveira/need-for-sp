@@ -1151,8 +1151,9 @@ function passoFisicaPedais(c, cfg, direcao, v, dt, P) {
     const ajuda = Math.max(0, Math.min(10, cfg.ajudaCurva === undefined ? 1 : cfg.ajudaCurva)) / 10;
     const aderencia = (cfg.latMax || 300) / 300;
     const kv = Math.min(1, Math.max(0, v / 1250));
-    const psiMax = (0.34 - 0.17 * kv) * aderencia;                     // ângulo máximo do bico: ~19° devagar, ~10° a 250 km/h
-    const K_BICO = 6.5;                                                 // rapidez do bico (1/s): maior = vira mais ligeiro
+    const psiMax = (0.36 - 0.06 * kv) * aderencia;                     // ângulo máximo do bico: ~20° devagar, ~17° a 250 km/h
+    const K_BICO = 5.5 + 3 * kv;                                        // rapidez do bico (1/s): mais ligeiro em alta
+    const hAntes = c.h === undefined ? p.th + (c.pS || 0) + (c.pC || 0) : c.h, psiAntes = (c.pS || 0) + (c.pC || 0);
     // o bico tem 2 partes: pS = a virada do volante (volta a zero quando solta: endireita sozinho, como no Traffic Racer)
     //                     pC = o erro que a CURVA da pista criou (não some sozinho: você tem que virar pra corrigir)
     c.pS = c.pS || 0; c.pC = c.pC || 0;
@@ -1162,9 +1163,11 @@ function passoFisicaPedais(c, cfg, direcao, v, dt, P) {
     const q2 = P.pts[c.idx], dTh = angDiff(q2.th, p.th);              // o quanto a pista curvou embaixo do carro
     c.pC -= dTh * (1 - 0.95 * ajuda);                                   // a pista curvou e o carro seguiu reto
     const alvo = direcao * psiMax;
-    c.pS += (alvo - c.pS) * (1 - Math.exp(-K_BICO * dt));              // bico vai pro alvo (e volta reto ao soltar), sem tranco
+    // o bico gira no máx. na taxa de um carro de verdade (giro ∝ velocidade): devagar não vira de lado do nada
+    const taxaMax = Math.max(0.25, v / 55) * 0.55;
+    c.pS += Math.max(-taxaMax * dt, Math.min(taxaMax * dt, (alvo - c.pS) * (1 - Math.exp(-K_BICO * dt))));
     // virar pro lado da curva corrige o erro dela (rápido devagar, mais difícil em alta: freie antes da curva fechada)
-    const KC = Math.min(1.3, 900 / Math.max(300, v)) * aderencia;
+    const KC = Math.min(1.3, 1500 / Math.max(300, v)) * aderencia;
     if (direcao * c.pC < 0) { const corr = Math.abs(direcao) * KC * dt; c.pC = Math.sign(c.pC) * Math.max(0, Math.abs(c.pC) - corr); }
     c.pC -= c.pC * Math.min(1, 1.5 * ajuda * dt);
     c.pC = Math.max(-0.5, Math.min(0.5, c.pC));
@@ -1172,6 +1175,9 @@ function passoFisicaPedais(c, cfg, direcao, v, dt, P) {
     c.gLat = Math.min(1, Math.abs(dTh / Math.max(dt, 1e-4)) / KC * (Math.abs(direcao) > 0.6 ? 1 : 0.7));   // curva no limite: pneu canta
     c.vLat = v * Math.sin(c.psi);
     c.a = c.h = q2.th + c.psi; c.bico = c.psi;
+    // o carro gira em torno do eixo TRASEIRO (como de verdade): o meio do carro anda pro lado da curva, a traseira não varre pro lado contrário
+    const dH = angDiff(c.h, hAntes);
+    if (Math.abs(dH) < 0.5) { const bra = (c.hl0 || 34) * 0.65; c.x += Math.cos(c.h) * bra * dH; c.y += Math.sin(c.h) * bra * dH; }
     c.v = v; c.dist += v * dt;
     return;
   }
@@ -12705,7 +12711,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     const p = P.pts[car.idx];
     const f = direcao.faixaAlvo = faixaBoa(p, direcao.faixaAlvo);
     const esp = p.w * 0.4, v = Math.max(60, car.vel || 0);
-    const aderencia = (cfg.latMax || 300) / 300, kv = Math.min(1, v / 1250), psiMax = (0.34 - 0.17 * kv) * aderencia;
+    const aderencia = (cfg.latMax || 300) / 300, kv = Math.min(1, v / 1250), psiMax = (0.36 - 0.06 * kv) * aderencia;
     const e = faixaLat(p, f) - (latCarro(p) + v * Math.sin(car.psi || 0) * 0.08);
     const vMax = Math.min(v * Math.sin(psiMax * 0.92), esp / 0.3);
     const vd = Math.max(-vMax, Math.min(vMax, e * 4.5));
