@@ -4631,10 +4631,7 @@ function colideTrafego(TR, mc, agora) {
     // rachador: um carro de verdade (os mesmos modelos do trânsito, com a lataria das ilustrações) com aerofólio
     function corridaModelo(md, opts) {
       const r = carroPerfil(md, opts);
-      const z = r.zT - 5, y = r.H * 0.66;
-      r.malha.caixa(0, y + 5, z, r.W * 0.9, 1.8, 9, PRETO, MAT.liso);
-      for (const s of [-1, 1]) r.malha.caixa(s * r.W * 0.3, y, z, 2, 6, 5, PRETO, MAT.liso);
-      return r;
+      return r;   // sem aerofólio: ficava como uma barra preta estranha na lataria
     }
     P3.corridaModelo = corridaModelo;
     function corrida(cor) {
