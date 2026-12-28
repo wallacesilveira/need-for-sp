@@ -5116,6 +5116,7 @@ function colideTrafego(TR, mc, agora) {
         }
         // Astra: a lanterna é uma peça 3D (carroDasFotos); embaixo dela a lataria fica lisa, sem a lanterna desenhada
         if (d.lampT && cz > d.zMax - 16 && cy >= d.lampT.y0 - 0.5 && cy <= d.lampT.y1 + 1.4 && ny > -0.5 && Math.abs(cx) > d.lampT.hw0 * 0.6) { pintaLiso(); continue; }
+        if (d.lampU && cz > d.zMax - 4.5 && cy >= d.lampU.y0 && cy <= d.lampU.y1 + 1.6 && ny > -0.5 && Math.abs(cx) > d.lampU.hw0 * 0.52) { pintaLiso(); continue; }
         // borda e teto da caixa de roda: sempre a vista de lado (lá a caixa escura está desenhada redonda)
         if (d.pocos && d.pocos.some((w) => Math.hypot(cz - w.z, Math.max(0, cy - w.y)) < w.ra + 1.2 && Math.abs(cx) > w.xi + 0.6)) { pinta('lado'); continue; }
         // (v89: as normais da lataria lisa já apontam pra fora; o teste antigo virava as do para-lama)
@@ -6143,7 +6144,7 @@ function colideTrafego(TR, mc, agora) {
       }
       if (window.__dbgMalha) { const P = new Array(m.n * 3); for (let i = 0; i < m.n; i++) { P[i * 3] = m.f[i * 7]; P[i * 3 + 1] = m.f[i * 7 + 1]; P[i * 3 + 2] = m.f[i * 7 + 2]; } window.__dbgMalha[opts.id] = { pos: P, W, L, Ht, zMin, zMax, zE0, zE1, k, R, tw, pocos, yt, gx0: md.vidro[0][0] }; }
       const pF = pocos.reduce((a, b2) => (a.z < b2.z ? a : b2));
-      pintarComFotos(m, Fp, { quads: true, pocos, vTras, liso: !ehGolf && !!ladoProc, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + (FRZ[opts.id] || 2)), ladoProc, zFrZona: !ehGolf && ladoProc ? pF.z - pF.ra - 0.2 : undefined, zDomoF: LO ? LO.zA : undefined, zDomoT: LO ? LO.zB : undefined, zTrZona: LO ? (() => { const pT = pocos.reduce((a, b2) => (a.z > b2.z ? a : b2)); return pT.z + pT.ra + 0.2; })() : undefined, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ladoProc ? xTeto * k : undefined, lampT: (NOVO(opts.id) && luz.lant) ? { y0: luz.lant[0] / yt * Ht, y1: luz.lant[1] / yt * Ht, hw0 } : undefined });
+      pintarComFotos(m, Fp, { quads: true, pocos, vTras, liso: !ehGolf && !!ladoProc, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + (FRZ[opts.id] || 2)), ladoProc, zFrZona: !ehGolf && ladoProc ? pF.z - pF.ra - 0.2 : undefined, zDomoF: LO ? LO.zA : undefined, zDomoT: LO ? LO.zB : undefined, zTrZona: LO ? (() => { const pT = pocos.reduce((a, b2) => (a.z > b2.z ? a : b2)); return pT.z + pT.ra + 0.2; })() : undefined, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ladoProc ? xTeto * k : undefined, lampU: opts.id === 'escada' && LO ? { y0: 14.6 / yt * Ht, y1: 24.6 / yt * Ht, hw0 } : undefined, lampT: (NOVO(opts.id) && luz.lant) ? { y0: luz.lant[0] / yt * Ht, y1: luz.lant[1] / yt * Ht, hw0 } : undefined });
       escurecerBaixo(m, pocos, yb);
       if (ladoProc) retrovisores(m, F, (z) => yC(z / k) / yt * Ht, (z, y) => { for (let yy = y; yy > yb + 2; yy -= 1.5) { let x = hw0 + 2; while (x > 0 && corpo(x, yy, z) > 0) x -= 0.2; if (x > hw0 * 0.6) return x; } return hw0 - 1; }, (ehGolf ? -15.5 : LADO_SPEC[opts.id].xa + (NOVO(opts.id) ? 1.6 : 0)) * k, opts.id === 'astra' ? 1.05 : 1);
       // v93: detalhes com volume no loft: maçanetas, palhetas do limpador e escapamento
@@ -6157,7 +6158,7 @@ function colideTrafego(TR, mc, agora) {
 
       // Astra: lanterna traseira 3D (forma da foto real): trapézio com a divisória reta inclinada entre a parte de trás e a da lateral,
       // borda de fora inclinada (dobra mais embaixo), faixas vermelho / âmbar / cristal / vermelho
-      const naLata = NOVO(opts.id) && LO ? (() => {
+      const uno = opts.id === 'escada', naLata = (NOVO(opts.id) || uno) && LO ? (() => {
         const pc = FOTOS_CFG[opts.id].pcT.map((v) => yDeV(v)), yc = (pc[0] + Math.max(yb + 0.4, pc[1])) / 2, pe = FOTOS_CFG[opts.id].pDomo, cap = zMax - 0.15 - LO.zB;
         const hT = topoLado(zMin + (FRZ[opts.id] || 2)), hB = Ht * 0.15, pf = FOTOS_CFG[opts.id].pcF.map((v) => hT - v * (hT - hB)), ycF = (pf[0] + Math.max(yb + 0.4, pf[1])) / 2, capF = LO.zA - zMin - 0.15;
         return (x, y, z) => { if (z < LO.zA) { const q = (LO.zA - z) / capF; if (q >= 1) return 5; const fq = Math.max(0.02, Math.pow(1 - Math.pow(q, pe), 1 / pe)); return corpo(x / fq, ycF + (y - ycF) / fq, LO.zA); }
@@ -6190,9 +6191,9 @@ function colideTrafego(TR, mc, agora) {
         if (clio) disco3(0.5, 0.76, 0.16, 0.09, 0, 1, [232, 170, 96], MAT.liso, 0.1); else disco3(0.84, 0.52, 0.06, 0.28, 0, 1, [232, 170, 96], MAT.liso, 0.1);
         marcaF = [marcaF, m.n];
       }
-      if (NOVO(opts.id) && luz.lant) {
+      if ((NOVO(opts.id) || (uno && LO)) && luz.lant) {
         const clio = opts.id === 'bolinha';
-        const yA = (clio ? 19.6 : 19.2) / yt * Ht, yB = (clio ? 29.2 : 28.7) / yt * Ht;
+        const yA = (uno ? 14.4 : clio ? 19.6 : 19.2) / yt * Ht, yB = (uno ? 23 : clio ? 29.2 : 28.7) / yt * Ht;
         // contorno da lataria naquela altura (vista de cima), do meio da traseira até a lateral, medido pelo comprimento da curva
         const ctn = {}, contorno = (y) => {
           const ky = Math.round(y * 50); if (ctn[ky]) return ctn[ky];
@@ -6209,23 +6210,29 @@ function colideTrafego(TR, mc, agora) {
         };
         const noS = (C, s) => { const { P, S } = C; let i = 1; while (i < S.length - 1 && S[i] < s) i++; const q = Math.max(0, Math.min(1, (s - S[i - 1]) / Math.max(1e-6, S[i] - S[i - 1]))), A = P[i - 1], B = P[i], tx = B[0] - A[0], tz = B[1] - A[1], l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l, sn = nx * A[0] + nz * (A[1] - (zMax - 26)) < 0 ? -1 : 1; return [A[0] + tx * q + sn * nx * 0.3, A[1] + tz * q + sn * nz * 0.3, sn * nx, sn * nz]; };
         const sDoX = (C, x) => { const { P, S } = C; for (let i = 1; i < P.length; i++) if (P[i][0] >= x) return S[i - 1] + (S[i] - S[i - 1]) * (x - P[i - 1][0]) / Math.max(1e-6, P[i][0] - P[i - 1][0]); return S[S.length - 1]; };
-        const xIn = clio ? (v) => hw0 * (0.55 + 0.22 * Math.pow(v, 1.25)) : (v) => hw0 * (0.55 + 0.11 * v), xDv = clio ? (v) => hw0 * (0.87 - 0.02 * v) : (v) => hw0 * (0.80 + 0.085 * (1 - v)), lado3 = clio ? (v) => 3.2 - 0.6 * v : (v) => 1.6 + 2.6 * (1 - v);
+        const xIn = uno ? () => hw0 * 0.6 : clio ? (v) => hw0 * (0.55 + 0.22 * Math.pow(v, 1.25)) : (v) => hw0 * (0.55 + 0.11 * v), xDv = uno ? () => hw0 * 0.9 : clio ? (v) => hw0 * (0.87 - 0.02 * v) : (v) => hw0 * (0.80 + 0.085 * (1 - v)), lado3 = uno ? () => 2.2 : clio ? (v) => 3.2 - 0.6 * v : (v) => 1.6 + 2.6 * (1 - v);
         // a borda de cima cai pra fora (canto de dentro mais alto), como na foto
-        const cai = clio ? (f) => 0.05 * (1 - f) + 0.26 * f * f * f : (f) => 0.17 * f * f;
+        const cai = uno ? () => 0 : clio ? (f) => 0.05 * (1 - f) + 0.26 * f * f * f : (f) => 0.17 * f * f;
         const pto = (f, v, dz) => { const y = yA + (yB - yA) * v * (1 - cai(Math.max(0, Math.min(1, f)))), C = contorno(y), a = sDoX(C, xIn(v)), d = sDoX(C, xDv(v)), b = d + lado3(v), fd = 0.72;
           const s = f <= fd ? a + (d - a) * f / fd : d + (b - d) * (f - fd) / (1 - fd), p = noS(C, s); return [p[0] + p[2] * dz, y, p[1] + p[3] * dz, p[2], p[3]]; };
         const poe = (f0, f1, v0, v1, cor, mat, dz) => { const Q = [pto(f0, v0, dz), pto(f1, v0, dz), pto(f1, v1, dz), pto(f0, v1, dz)];
           for (const sg of [-1, 1]) { const q = Q.map((p) => [sg * p[0], p[1], p[2]]), n = [sg * (Q[0][3] + Q[1][3]) / 2, 0, (Q[0][4] + Q[1][4]) / 2]; if (sg > 0) m.quadN(q[0], q[1], q[2], q[3], n, cor, mat); else m.quadN(q[1], q[0], q[3], q[2], n, cor, mat); } };
         const FB = opts.lod ? [0, 0.09, 0.64, 0.72, 1] : [0, 0.035, 0.09, 0.2, 0.31, 0.42, 0.53, 0.64, 0.705, 0.735, 0.81, 0.89, 0.965, 1];
-        const VB = opts.lod ? [0, 0.23, 0.37, 0.48, 0.61, 1] : [0, 0.03, 0.12, 0.23, 0.275, 0.37, 0.48, 0.525, 0.61, 0.7, 0.8, 0.9, 0.97, 1];
+        const VB = opts.lod ? [0, 0.23, 0.37, 0.48, 0.61, 1] : uno ? [0, 0.045, 0.12, 0.24, 0.36, 0.48, 0.525, 0.61, 0.7, 0.735, 0.85, 0.955, 1] : [0, 0.03, 0.12, 0.23, 0.275, 0.37, 0.48, 0.525, 0.61, 0.7, 0.8, 0.9, 0.97, 1];
         for (let i = 0; i < FB.length - 1; i++) for (let j = 0; j < VB.length - 1; j++) {
-          const fm = (FB[i] + FB[i + 1]) / 2, vm = (VB[j] + VB[j + 1]) / 2, lad = !clio && fm > 0.72;
-          const jan = !clio && fm > 0.09 && fm < 0.64 && ((vm > 0.23 && vm < 0.37) || (vm > 0.48 && vm < 0.61));
+          const fm = (FB[i] + FB[i + 1]) / 2, vm = (VB[j] + VB[j + 1]) / 2, lad = !clio && !uno && fm > 0.72;
+          const jan = !clio && !uno && fm > 0.09 && fm < 0.64 && ((vm > 0.23 && vm < 0.37) || (vm > 0.48 && vm < 0.61));
           let cor = (lad ? [158, 24, 30] : [206, 34, 40]).map((c) => Math.round(c * (0.86 + 0.24 * vm))), mat = MAT.lanterna;
           if (jan) { const emb = !opts.lod && (vm < 0.275 || (vm > 0.48 && vm < 0.525)); cor = emb ? [142, 146, 148] : fm > 0.42 && vm < 0.37 ? [226, 160, 74] : fm > 0.53 ? [176, 170, 160] : [212, 214, 212]; mat = MAT.liso; }
-          if (!opts.lod && (fm < 0.035 || fm > 0.965 || (!clio && fm > 0.705 && fm < 0.735) || vm < 0.03 || vm > 0.97)) { cor = [30, 20, 22]; mat = MAT.liso; }
+          if (uno) {   // Uno Mille: seta âmbar em cima, ré no meio e o vermelho embaixo, com frisos entre eles
+            const luzV = 0.88 + 0.2 * vm;
+            if (vm > 0.7) { cor = [236, 148, 44]; mat = MAT.liso; } else if (vm > 0.48) { cor = [222, 224, 220]; mat = MAT.liso; } else { cor = [206, 34, 40].map((c) => Math.round(c * luzV)); mat = MAT.lanterna; }
+            if (!opts.lod && ((vm > 0.48 && vm < 0.525) || (vm > 0.7 && vm < 0.735))) { cor = [30, 20, 22]; mat = MAT.liso; }
+          }
+          if (!opts.lod && (fm < 0.035 || fm > 0.965 || (!clio && !uno && fm > 0.705 && fm < 0.735) || vm < (uno ? 0.045 : 0.03) || vm > (uno ? 0.955 : 0.97))) { cor = [30, 20, 22]; mat = MAT.liso; }
           const n0 = m.n; poe(FB[i], FB[i + 1], VB[j], VB[j + 1], cor, mat, 0);
           if (!clio && jan && vm < 0.37 && fm > 0.42 && !marcaT) marcaT = [n0, m.n];
+          if (uno && !marcaT && fm > 0.42 && vm > 0.735) marcaT = [n0, m.n];
         }
         if (clio) {   // círculo de cristal (ré e seta) no meio da lanterna
           const f0 = 0.44, v0 = 0.44, NA = opts.lod ? 8 : 18, anel = (r0, r1, cor, mat, dz, a0, a1) => { for (let i = 0; i < NA; i++) { const t0 = i / NA * 6.2832, t1 = (i + 1) / NA * 6.2832, tm = (t0 + t1) / 2; if (a0 !== undefined && (tm < a0 || tm > a1)) continue;
@@ -10779,12 +10786,12 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         G.barras = [{ x: cx + r * 0.3, y: qy - r * 0.24, w: r * 0.12, h: r * 0.48, nivel: 0.7, rot: 'F' }, { x: cx + r * 0.52, y: qy - r * 0.24, w: r * 0.12, h: r * 0.48, nivel: 0.45, rot: 'C', verm: true }];
         G.lcd = { x: cx - r * 0.33, y: qy + r * 0.2, w: r * 0.26, h: Math.max(8, Math.round(r * 0.1)) };
       } else if (INT.quadro === 'clio') {   // velocímetro grande no meio, conta-giros menor à esquerda, visor à direita
-        G.relogios = [{ x: cx + r * 0.345, y: qy + r * 0.0, r: r * 0.3, max: 20, verm: 99, passo: 4, menor: 2, vel: true }, { x: cx - r * 0.345, y: qy + r * 0.0, r: r * 0.3, max: 14, verm: 12, passo: 2, menor: 1 }];
+        G.relogios = [{ x: cx + r * 0.3, y: qy + r * 0.05, r: r * 0.272, max: 20, verm: 99, passo: 4, menor: 2, vel: true }, { x: cx - r * 0.315, y: qy + r * 0.05, r: r * 0.28, max: 14, verm: 12, passo: 2, menor: 1 }];
         G.pequenos = [];
         G.lcd = { x: Math.round(cx - r * 0.17), y: Math.round(qy - r * 0.27), w: Math.round(r * 0.34), h: Math.max(9, Math.round(r * 0.14)) };
         G.barras = [{ x: cx - r * 0.13, y: qy - r * 0.1, w: r * 0.26, h: Math.max(3, r * 0.05), nivel: 0.7, hor: true }];
       } else if (INT.quadro === 'astra') {   // conta-giros à esquerda e velocímetro à direita, temperatura e combustível nas pontas
-        G.relogios = [{ x: cx - r * 0.33, y: qy - r * 0.01, r: gr * 0.98, max: 14, verm: 12, passo: 2, menor: 1 }, { x: cx + r * 0.33, y: qy, r: gr * 0.98, max: 22, verm: 99, passo: 4, menor: 2, vel: true }];
+        G.relogios = [{ x: cx - r * 0.315, y: qy + r * 0.05, r: r * 0.28, max: 14, verm: 12, passo: 2, menor: 1 }, { x: cx + r * 0.3, y: qy + r * 0.05, r: r * 0.272, max: 22, verm: 99, passo: 4, menor: 2, vel: true }];
         G.lcd = { x: Math.round(cx - r * 0.17), y: Math.round(qy - r * 0.29), w: Math.round(r * 0.34), h: Math.max(8, Math.round(r * 0.12)) };
       }
       G.espias = { y: Math.round(qy - gr - r * 0.07), x0: cx - r * 0.2, passo: r * 0.045 };
@@ -10816,7 +10823,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
           G.knobsR = { y: G.lcdR.y + G.lcdR.h / 2, r: Math.max(3, R2.h * 0.13), x0: R2.x + R2.w * 0.1, x1: R2.x + R2.w * 0.9, play: R2.x + R2.w * 0.77 };
           G.cambio = { x: (kx0 + kx1) / 2, y: yD + r * 1.92 };
         } else {
-          G.disp = Q(0.13, -0.13, 0.74, 0.27); G.vents = Q(0.05, 0.25, 0.9, 0.31); G.radio = Q(0.05, 0.63, 0.9, 0.3); G.clima = Q(0.05, 1.0, 0.9, 0.36); G.cubo = Q(0.07, 1.48, 0.86, 0.2);
+          G.disp = Q(0.13, 0.01, 0.74, 0.24); G.vents = Q(0.08, 0.37, 0.84, 0.19); G.radio = Q(0.05, 0.65, 0.9, 0.3); G.clima = Q(0.05, 1.04, 0.9, 0.35); G.cubo = Q(0.07, 1.48, 0.86, 0.2);
           const D = G.disp, hl = Math.floor(D.h / 2); G.lcdR = { x: D.x, y: D.y + 1, w: D.w, h: hl }; G.tid = { x: D.x, y: D.y + hl, w: D.w, h: D.h - hl };
           const R2 = G.radio; G.knobsR = { y: R2.y + R2.h * 0.62, r: Math.max(3, R2.h * 0.13), x0: R2.x + R2.w * 0.1, x1: R2.x + R2.w * 0.9, play: R2.x + R2.w * 0.5 };
           G.cambio = { x: (kx0 + kx1) / 2, y: yD + r * 2.1 };
@@ -10836,7 +10843,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       G.pedais = [{ x: cx - r * 0.52, w: r * 0.2, h: r * 0.14, tipo: 'emb' }, { x: cx - r * 0.1, w: r * 0.22, h: r * 0.14, tipo: 'freio' }, { x: cx + r * 0.42, w: r * 0.14, h: r * 0.27, tipo: 'acel' }];
       { const MI = modoImg(w, h); if (MI) layoutGolfImg(G, w, h, MI); }
       // velocímetro de todos os carros vai até 320 (o jogo passa de 280) e sem retrovisores laterais na câmera de dentro
-      for (const R of G.relogios) if (R.vel) Object.assign(R, { max: 30, verm: 99, passo: R.r < 32 ? 10 : 6, menor: 2 });
+      for (const R of G.relogios) if (R.vel) Object.assign(R, R.r < 30 ? { max: 30, verm: 99, passo: 5, menor: 1 } : { max: 32, verm: 99, passo: 4, menor: 2 });
       G.lateral = null; G.lateralD = null;
       if (INT.foto) { G.lcd = null; G.barras = []; }
       return G;
@@ -10848,10 +10855,10 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.face); g.fill();
         for (let i = 0; i <= R.max; i++) {
           const a = Math.PI * 0.75 + Math.PI * 1.5 * i / R.max, mai = i % R.menor === 0, num = i % R.passo === 0, vm = i >= R.verm;
-          const r0 = R.r * (num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * 0.93;
+          const r0 = R.r * (R.vel ? (num ? 0.86 : 0.91) : num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * (R.vel ? 0.98 : 0.93);
           g.strokeStyle = css(vm ? P.verm : num ? P.numero : P.numeroEsc); g.lineWidth = num ? 1.5 : 1;
           g.beginPath(); g.moveTo(R.x + Math.cos(a) * r0, R.y + Math.sin(a) * r0); g.lineTo(R.x + Math.cos(a) * r1, R.y + Math.sin(a) * r1); g.stroke();
-          if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? (R.r < 32 ? 0.46 : 0.5) : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
+          if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? 0.69 - 0.09 * Math.abs(Math.cos(a)) : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
         }
         if (R.r > (R.vel ? 28 : 22)) { const t = R.vel ? 'KM/H' : 'RPM'; textoPx(g, t, Math.round(R.x - (t.length * 4 - 1) / 2), Math.round(R.y + R.r * 0.42), P.numeroEsc, 1); }
       }
@@ -10974,7 +10981,7 @@ G.radio = { x: X(386), y: Y(528), w: 68 * kx, h: 52 * k };
         alerta(xm, y1 + r * 0.09, Math.max(2.5, r * 0.045));
       } else {
         // moldura prateada inteira, topo em arco
-        const y1 = G.cubo.y + G.cubo.h + r * 0.08, yT = yD - r * 0.3;
+        const y1 = G.cubo.y + G.cubo.h + r * 0.08, yT = yD - r * 0.1;
         const forma = (mg) => { mg.beginPath(); mg.moveTo(kx0 - 1, yD + r * 0.02); mg.quadraticCurveTo(kx0 - 1, yT, xm, yT); mg.quadraticCurveTo(kx1 + 1, yT, kx1 + 1, yD + r * 0.02); mg.lineTo(kx1 - kw * 0.03, y1); mg.lineTo(kx0 + kw * 0.03, y1); mg.closePath(); };
         poli(g, [[kx0 - 3, yD + r * 0.05], [kx1 + 3, yD + r * 0.05], [kx1, y1], [kx1 - kw * 0.06, yFim], [kx0 + kw * 0.06, yFim], [kx0, y1]]); g.fillStyle = css(P.escuro); g.fill();
         g.save(); forma(g); g.lineWidth = 4; g.strokeStyle = css(P.fundo); g.stroke(); g.restore();
@@ -11075,10 +11082,10 @@ G.radio = { x: X(386), y: Y(528), w: 68 * kx, h: 52 * k };
         g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.face); g.fill();
         for (let i = 0; i <= R.max; i++) {
           const a = Math.PI * 0.75 + Math.PI * 1.5 * i / R.max, mai = i % R.menor === 0, num = i % R.passo === 0, vm = i >= R.verm;
-          const r0 = R.r * (num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * 0.93;
+          const r0 = R.r * (R.vel ? (num ? 0.86 : 0.91) : num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * (R.vel ? 0.98 : 0.93);
           g.strokeStyle = css(vm ? P.verm : num ? P.numero : P.numeroEsc); g.lineWidth = num ? 1.5 : 1;
           g.beginPath(); g.moveTo(R.x + Math.cos(a) * r0, R.y + Math.sin(a) * r0); g.lineTo(R.x + Math.cos(a) * r1, R.y + Math.sin(a) * r1); g.stroke();
-          if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? (R.r < 32 ? 0.46 : 0.5) : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
+          if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? 0.69 - 0.09 * Math.abs(Math.cos(a)) : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
         }
         if (R.r > (R.vel ? 28 : 22)) { const t = R.vel ? 'KM/H' : 'RPM'; textoPx(g, t, Math.round(R.x - (t.length * 4 - 1) / 2), Math.round(R.y + R.r * 0.42), P.numeroEsc, 1); }
       }
