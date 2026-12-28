@@ -13205,7 +13205,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
   // ===== câmbio de 6 marchas (o som do motor segue ele) =====
   const MARCHAS = [0, 60, 100, 140, 180, 220, 262];   // km/h no corte (8.200 rpm) de cada marcha
   const V_TOPO = 1250; // 250 km/h (no jogo, km/h = px/s × 0,2)
-  const V_MAX = 1400;  // 280 km/h: dos 250 aos 280 sobe só 1 km/h por segundo (5 px/s)
+  const V_MAX = 1400;  // 280 km/h: dos 250 aos 280 sobe 1 km/h a cada 3 segundos
   let vacuo = 0;
   // carro de ~1.250 kg, ~220 Nm de pico: 0-100 em ~6 s, 150 em ~11 s, 200 em ~20 s, 230 em ~30 s, 250 em ~43 s
   const MASSA = 1250, TORQUE = 220, CDA = 0.6, ROLAMENTO = 0.012, ADERENCIA_MAX = 5.2, M_PARA_PX = 18; // 1 m/s = 3,6 km/h = 18 px/s
@@ -13706,7 +13706,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
         if (pedal.freio) car.vel = Math.max(0, car.vel - 430 * h);
         else if (pedal.acel) {
           const capV = V_TOPO * (vacuo > 0 ? 1.08 : 1);
-          if (!(vacuo > 0) && car.vel >= V_TOPO) car.vel = car.vel > V_MAX ? Math.max(V_MAX, car.vel - 90 * h) : Math.min(V_MAX, car.vel + 5 * h);
+          if (!(vacuo > 0) && car.vel >= V_TOPO) car.vel = car.vel > V_MAX ? Math.max(V_MAX, car.vel - 90 * h) : Math.min(V_MAX, car.vel + 5 / 3 * h);
           else car.vel = car.vel > capV ? Math.max(capV, car.vel - 90 * h) : Math.min(capV, car.vel + (forcaMotor() - arrasto() + (vacuo > 0 ? 170 : 0)) * h);
         }
         else if (car.parado) car.vel = 0;
