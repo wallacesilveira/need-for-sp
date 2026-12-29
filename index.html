@@ -1534,6 +1534,28 @@ function buzinarFrente(TR, jog) {
   if (melhor) melhor.ceder = true;
   return melhor;
 }
+// ---------- sempre tem passagem ----------
+// Em qualquer trecho de ~500 (70 m) o trânsito nunca ocupa todas as faixas: sobram duas livres (uma, se a obra apertar).
+const JANELA_PASSAGEM = 430;
+function faixasAbertas(P, s) {   // faixas em que o seu carro cabe, olhando também o que vem logo à frente (obra)
+  let m = FAIXAS;
+  for (const d of [0, 250, 500, 750]) { const p = P.pts[Math.min(P.pts.length - 1, idxEm(P, s + d))]; m = m.filter((f) => faixaLat(p, f) - 30 > -p.w + p.fe && faixaLat(p, f) + 30 < p.w - p.fd); }
+  return m;
+}
+function faixasDe(o, p) { const F = [o.faixa]; if (o.setaFaixa != null) F.push(o.setaFaixa); if (o.lat !== null) { const f = faixaPerto(p, o.lat); if (!F.includes(f)) F.push(f); } return F; }
+// quem está à frente (ou em volta, com soFrente = false) de v que, junto com ele, fecharia a passagem. null = está tudo certo
+function fechaPassagem(P, L, v, faixas, soFrente) {
+  const ab = faixasAbertas(P, v.s), max = Math.max(1, ab.length - 2), p = P.pts[Math.min(P.pts.length - 1, idxEm(P, v.s))], occ = new Set(faixas.filter((f) => ab.includes(f))), G = [];
+  if (!occ.size) return null;
+  for (const o of L) {
+    if (o === v || o.racha || o.rachaR || o.lat === null) continue;
+    const d = o.s - v.s; if (soFrente && (d < 0 || (d === 0 && o.id > v.id))) continue;
+    if (Math.abs(d) - (o.len + v.len) / 2 < JANELA_PASSAGEM) G.push(o);
+  }
+  G.sort((a, b) => Math.abs(a.s - v.s) - Math.abs(b.s - v.s));
+  for (const o of G) { for (const f of faixasDe(o, p)) if (ab.includes(f)) occ.add(f); if (occ.size > max) return o; }
+  return null;
+}
 function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   TR_ATUAL = TR; TR_P = P;
   const L = TR.lista;
@@ -1543,7 +1565,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   const ocupada = (v, nf, p, folgaJog) => !faixaLivre(p, nf) || L.some((o) => o !== v && (o.faixa === nf || o.setaFaixa === nf) && Math.abs(o.s - v.s) < 240)
     || (jogador && Math.abs(faixaLat(p, nf) - jogador.lat) < 85 && jogador.s - v.s < (folgaJog || 200) && v.s - jogador.s < 320 + Math.max(0, (jogador.v || 0) - (v.vAtual || v.v)) * 1.8)
     || extras.some((j) => Math.abs(faixaLat(p, nf) - j.lat) < 85 && j.s - v.s < (folgaJog || 200) && v.s - j.s < 320 + Math.max(0, (j.v || 0) - (v.vAtual || v.v)) * 1.8);
-  const darSeta = (v, nf, t) => { if (v.setaFaixa != null || nf === v.faixa) return; v.setaFaixa = nf; v.setaT = t; v.setaEspera = 0; v.seta = Math.sign(nf - v.faixa); };
+  const darSeta = (v, nf, t) => { if (v.setaFaixa != null || nf === v.faixa || (!v.racha && fechaPassagem(P, L, v, [v.faixa, nf], false))) return; v.setaFaixa = nf; v.setaT = t; v.setaEspera = 0; v.seta = Math.sign(nf - v.faixa); };
   for (const v of L) {
     const p = P.pts[Math.min(P.pts.length - 1, idxEm(P, v.s))];
     if (v.bat && (!v.remoto || v.remotoLivre)) { passoBatido(v, p, dt); continue; }
@@ -1601,6 +1623,11 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       if (o === v || o.s <= v.s || Math.abs(o.lat - v.lat) > 40) continue;
       if (o.s - v.s - (o.len + v.len) / 2 < 120) vel = Math.min(vel, o.vAtual || o.v);
     }
+    const tapa = fechaPassagem(P, L, v, faixasDe(v, p), true);
+    if (tapa) {
+      const folga = (tapa.s - v.s - (tapa.len + v.len) / 2) / JANELA_PASSAGEM, vt = tapa.vAtual || tapa.v || 0;
+      vel = Math.min(vel, folga > 0.85 ? vt : Math.max(vt * 0.55, vt - 110));   // perto demais: abre espaço
+    }
     // quem vem atrás de você freia (e buzina) em vez de bater
     const quem = jogador && [jogador, ...extras].find((j) => j.s > v.s && Math.abs(j.lat - v.lat) < 80 && j.s - v.s - (v.len / 2 + (j.hl || 34)) < 160);
     if (quem) {
@@ -1619,11 +1646,6 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
     v.vAtual = vel;
   }
   for (const v of L) if (!v.remoto || v.remotoLivre) v.s += v.vAtual * dt;
-  // nunca deixa as 3 faixas fechadas juntas: o mais lento freia e fica pra trás
-  for (const v of L) {
-    const juntos = L.filter((o) => Math.abs(o.s - v.s) < 340);
-    if (new Set(juntos.map((o) => o.faixa)).size >= FAIXAS.length - 1) { const nr = juntos.filter((o) => !o.racha && !o.remoto).sort((a, b) => a.s - b.s); if (nr[0]) nr[0].freio = 1.2; }
-  }
   TR.lista = L.filter((v) => v.remoto || ((v.s > sMinA - 1300 || (v.racha && (v.racha.modo === 'corrida' || v.racha.modo === 'largada' || v.racha.modo === 'policia') && v.s > sCar - 3800)) && v.s < P.s - 50 && !(v.racha && v.s > sCar + 5200)));
   if (TR.rachao && !TR.lista.includes(TR.rachao.v) && TR.rachao.fase !== 'fim') Object.assign(TR.rachao, { fase: 'fim', res: TR.rachao.v.s > sCar ? 'perdeu' : 'ganhou', ev: TR.rachao.v.s > sCar ? 'perdeu' : 'ganhou', fimT: 3.2 });
   if (jogador) passoPolicia(TR, P, sCar, t, dt, jogador, rng);
@@ -1670,18 +1692,22 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   if (p.seg.tipo === 'curva' && p.seg.R < 400) return;
   const ocupadas = new Set(TR.lista.filter((v) => Math.abs(v.s - s) < 420).map((v) => v.faixa));
   if (ocupadas.size >= 2) return;
+  const semMuro = (v) => !fechaPassagem(P, TR.lista, v, [v.faixa], false);
   const opcoes = FAIXAS.filter((f) => !ocupadas.has(f) && faixaLivre(p, f));
   if (!opcoes.length) return;
   const tipo = sortearVeiculo(rng, p.cen === 'aut');
   let faixa = opcoes[Math.floor(rng() * opcoes.length)];
   if ((tipo === 'caminhao' || tipo === 'onibus') && rng() < 0.6) { const dir = opcoes.filter((f) => f > 0); if (dir.length) faixa = dir[dir.length - 1]; }
   const V = VEICULOS[tipo];
-  TR.lista.push({ id: TR.prox++, tipo, s, faixa, lat: null, v: V.vMin + rng() * (V.vMax - V.vMin), len: V.len, larg: V.larg, cor: rng(), passou: false, freio: 0, troca: 2, vAtual: 0 });
+  const novo = { id: TR.prox++, tipo, s, faixa, lat: null, v: V.vMin + rng() * (V.vMax - V.vMin), len: V.len, larg: V.larg, cor: rng(), passou: false, freio: 0, troca: 2, vAtual: 0 };
+  if (!semMuro(novo)) return;
+  TR.lista.push(novo);
   if (tipo === 'moto' && rng() < 0.55) {
     const vb = TR.lista[TR.lista.length - 1].v, n = rng() < 0.4 ? 2 : 1;
     for (let k = 1; k <= n; k++) {
       const outras = opcoes.filter((f) => f !== faixa), fk = outras.length && rng() < 0.6 ? outras[Math.floor(rng() * outras.length)] : faixa;
-      TR.lista.push({ id: TR.prox++, tipo, s: s + k * (150 + rng() * 90), faixa: fk, lat: null, v: vb * (0.96 + rng() * 0.08), len: V.len, larg: V.larg, cor: rng(), passou: false, freio: 0, troca: 2, vAtual: 0 });
+      const mais = { id: TR.prox++, tipo, s: s + k * (150 + rng() * 90), faixa: fk, lat: null, v: vb * (0.96 + rng() * 0.08), len: V.len, larg: V.larg, cor: rng(), passou: false, freio: 0, troca: 2, vAtual: 0 };
+      if (semMuro(mais)) TR.lista.push(mais);
     }
   }
   };
@@ -12973,7 +12999,8 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
         const s = sLocal(sp, ref); if (s === null) continue;
         const tipo = TIPOS_TR[ti] || 'carro', V = VEICULOS[tipo], faixa = f2 / 2;
         if (trafego.lista.some((o) => o.faixa === faixa && Math.abs(o.s - s) < 170)) continue;
-        trafego.lista.push({ id: trafego.prox++, tipo, s, faixa, lat: ln / 1000 * wEm(s), v: va, vAtual: va, len: V.len, larg: V.larg, cor: cor / 1000, passou: s < mc.s, freio: 0, troca: 2, trocaT: 5 + Math.random() * 12 });
+        const chega = { id: trafego.prox++, tipo, s, faixa, lat: ln / 1000 * wEm(s), v: va, vAtual: va, len: V.len, larg: V.larg, cor: cor / 1000, passou: s < mc.s, freio: 0, troca: 2, trocaT: 5 + Math.random() * 12 };
+        if (!fechaPassagem(P, trafego.lista, chega, [faixa], false)) trafego.lista.push(chega);   // juntou o trânsito dos dois: só entra quem não fecha a passagem
       }
     } else if (m.t === 'bate' && m.B) {
       const v = trafego.lista.find((o) => o.id === m.k && !o.remoto);
