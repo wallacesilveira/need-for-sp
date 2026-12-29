@@ -7816,17 +7816,21 @@ function colideTrafego(TR, mc, agora) {
       galpao: ['galpao', 'galpao', 'galpao', 'comercial', 'galpao'], galpao_misto: ['galpao', 'comercial', 'galpao', 'residencial', 'antigo']
     };
     // radar da Marginal: poste na beira com braço, uma câmera por faixa e a placa do limite
-    function radar(m, s) {
-      const q = em(s), L = lugar(s, q.w + 24), yaw = yawDe(L.th), rx = Math.cos(L.th), rz = Math.sin(L.th), fx = Math.sin(L.th), fz = -Math.cos(L.th);
-      const cinza = [206, 208, 212], yB = 372;
-      m.caixa(L.x, 0, L.z, 11, yB + 9, 11, cinza, MAT.cromo, yaw); m.caixa(L.x, 0, L.z, 20, 14, 20, [120, 122, 126], MAT.liso, yaw);
-      const oF = q.w + 24, oI = -q.w * 0.92, C = lugar(s, (oF + oI) / 2); m.caixa(C.x, yB, C.z, oF - oI, 9, 9, cinza, MAT.cromo, yaw);
-      for (const f of [-2, -1, 0, 1, 2]) { const p = lugar(s, f * q.w * 0.4);   // uma câmera por faixa, olhando pra quem vem
-        m.caixa(p.x, yB - 8, p.z, 6, 10, 6, [120, 122, 126], MAT.liso, yaw);
-        m.caixa(p.x, yB - 46, p.z, 30, 38, 26, [240, 192, 36], MAT.liso, yaw); m.caixa(p.x - fx * 13.6, yB - 41, p.z - fz * 13.6, 23, 28, 2, [24, 26, 32], MAT.liso, yaw);
-        m.caixa(p.x - fx * 15, yB - 31, p.z - fz * 15, 11, 11, 2, [150, 190, 230], MAT.cromo, yaw); m.caixa(p.x - fx * 15, yB - 39, p.z - fz * 15, 15, 5, 2, [250, 246, 226], MAT.luz, yaw); }
-      placaPlana(m, L, 0, 168, 124, 62, P3.atlas.placa({ txt: 'RADAR', sub: RADAR_KMH + ' KM/H', cor: 'laranja', pequena: true }), true);
-      void rx; void rz;
+    function radar(m, s) {   // radar de beira de pista: mini poste com a caixa da câmera em cima, virada pra quem vem
+      const q = em(s), L = lugar(s, q.w + 27), yaw = yawDe(L.th), rx = Math.cos(L.th), rz = Math.sin(L.th), fx = Math.sin(L.th), fz = -Math.cos(L.th);
+      const branco = [226, 228, 230], preto = [26, 28, 34], cinza = [146, 150, 156], amarelo = [244, 196, 32];
+      const cx = (y, w9, h, d, cor, mat, fr, la) => m.caixa(L.x - fx * (fr || 0) + rx * (la || 0), y, L.z - fz * (fr || 0) + rz * (la || 0), w9, h, d, cor, mat || MAT.liso, yaw);
+      cx(0, 32, 9, 32, [176, 174, 168]);   // base de concreto
+      cx(9, 17, 95, 17, branco);
+      for (let k = 0; k < 4; k++) cx(26 + k * 18, 17.8, 9, 17.8, k % 2 ? preto : amarelo);   // faixas refletivas
+      cx(104, 24, 5, 24, cinza);
+      cx(109, 40, 58, 36, branco); cx(167, 46, 5, 44, cinza, null, 2);   // caixa e abinha de chuva
+      cx(113, 34, 50, 1.6, preto, null, 18.4);   // vidro escuro da frente
+      cx(136, 20, 20, 3, cinza, null, 19.6); cx(139, 14, 14, 3, [40, 66, 110], MAT.cromo, 21.4); cx(146, 5, 5, 1, [220, 236, 255], MAT.luz, 23.2, -2.5);   // lente
+      cx(118, 26, 11, 2, [250, 246, 226], MAT.luz, 19.6);   // flash
+      const A = lugar(s - 520, q.w + 27), ya = yawDe(A.th);   // plaquinha avisando antes
+      m.caixa(A.x, 0, A.z, 6, 176, 6, [190, 193, 198], MAT.cromo, ya);
+      placaPlana(m, { x: A.x - Math.sin(A.th) * 4, z: A.z + Math.cos(A.th) * 4, th: A.th }, 0, 112, 104, 58, P3.atlas.placa({ txt: 'RADAR', sub: RADAR_KMH + ' KM/H', cor: 'laranja', pequena: true }), true);
     }
     function cone(m, x, z) {
       const c = [240, 110, 30], b = [240, 240, 236];
@@ -10691,7 +10695,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
           if (Math.abs(cx) < 1.1 && Math.abs(cy) < 1.1) P3.telaFantasma[f.id] = [cvR.left - hudR.left + (cx * 0.5 + 0.5) * cvR.width, cvR.top - hudR.top + (0.5 - cy * 0.5) * cvR.height];
         }
       }
-      if (P3.radarFlash && tempoRadar(P3.radarFlash) < 0.25) { const Rf = P3.radarFlash, qr = P3.baseP({}, Rf.s), kf = 1 - tempoRadar(Rf) / 0.25; for (const f of [-1, 0, 1]) billboard(qr.x + Math.cos(qr.th) * f * qr.w * 0.4 - Math.sin(qr.th) * 16, 334, qr.y + Math.sin(qr.th) * f * qr.w * 0.4 + Math.cos(qr.th) * 16, 70 * kf + 10, [255, 255, 255], MAT.faisca, 0.9 * kf); }
+      if (P3.radarFlash && tempoRadar(P3.radarFlash) < 0.25) { const Rf = P3.radarFlash, qr = P3.baseP({}, Rf.s), kf = 1 - tempoRadar(Rf) / 0.25; const ox = qr.w + 27, bx = qr.x + Math.cos(qr.th) * ox + Math.sin(qr.th) * -24, bz = qr.y + Math.sin(qr.th) * ox + Math.cos(qr.th) * 24; billboard(bx, 124, bz, 110 * kf + 14, [255, 255, 255], MAT.faisca, 0.55 * kf); billboard(bx, 124, bz, 40 * kf + 8, [255, 255, 255], MAT.faisca, 1); }
       // trânsito da expressa
       for (const tv of trafego.lista) {
         if (tv.lat === null || tv.s < cam.s - 300 || tv.s > cam.s + VER) continue;
