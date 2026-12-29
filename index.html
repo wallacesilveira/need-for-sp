@@ -10031,6 +10031,19 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       v.ap3 = ap;
       return ap;
     }
+    // carro de outro jogador do online (as peças vêm na mensagem; o que vier estranho vira o original do modelo)
+    P3.giroOnline = {};
+    function carroOnline(f) {
+      const id = MODELOS[f.carro] ? f.carro : 'astra', md = MODELOS[id], pd = md.padrao, e = f.eq || [];
+      const cc = { cor: '#E8E8E8', roda: RODAS_OK.includes(e[0]) ? e[0] : pd.roda, aro: [13, 14, 15, 16, 17, 18].includes(e[1]) ? e[1] : pd.aro, altura: [0, 2.5, 5, 7].includes(e[2]) ? e[2] : pd.altura };
+      const o = malhaDe('carro|' + id + '|online|' + cc.roda + '|' + cc.aro + '|' + cc.altura, () => {
+        const fotos = P3.fotosCarro(id, () => { if (jog && jog.id === id) jog.id = null; for (const [k, m] of malhas) if (k.startsWith('carro|' + id)) { P3.apagar(gl, m.obj); if (m.roda) { P3.apagar(gl, m.roda); P3.apagar(gl, m.rodaE); } malhas.delete(k); } });
+        return P3.carroPerfil(md, { id, L: 128 * md.L / 86, cc, extra: md.extra, rodasSeparadas: true, fotos });
+      });
+      if (!o.roda) { o.roda = P3.subir(gl, P3.rodaMalha(o.info, 1)); o.rodaE = P3.subir(gl, P3.rodaMalha(o.info, -1)); }
+      return o;
+    }
+    const RODAS_OK = ['prata', 'preta', 'branca', 'cromada', 'dourada'];
     // carro do jogador
     let jog = null;
     function montarJogador() {
@@ -10632,22 +10645,17 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       for (const f of (P3.fantasmas || [])) {
         if (f.s < cam.s - 400 || f.s > cam.s + VER) continue;
         const q = P3.baseP({}, f.s), x = q.x + Math.cos(q.th) * f.lat, z = q.y + Math.sin(q.th) * f.lat, yaw = -(q.th + (f.ps || 0));
-        if (jog && f.carro === jog.id) {
-          // mesmo carro que o seu (do mesmo tamanho), na cor dele, com as rodas girando
-          const r = jog.info; f.giro = (f.giro || 0);
-          desenharObjeto(jog.obj, x, 0, z, yaw, 0, 0, 1, f.cor3, !!f.freio);
-          const c = Math.cos(yaw), s = Math.sin(yaw), giro = (tempo * (f.v || 0)) / r.R;
+        {
+          // o carro de verdade dele: modelo, cor, rodas, aro e altura que ele montou na garagem
+          const o = carroOnline(f), r = o.info;
+          desenharObjeto(o.obj, x, 0, z, yaw, 0, 0, 1, f.cor3, !!f.freio);
+          const c = Math.cos(yaw), s = Math.sin(yaw), giro = (P3.giroOnline[f.id] = ((P3.giroOnline[f.id] || 0) + dt * (f.v || 0) / r.R) % (Math.PI * 2));
           for (const w of r.rodas) {
             const wx = x + w.x * c + w.z * s, wz = z - w.x * s + w.z * c;
             P3.modelo(mM, wx - cm.pos[0], w.y - cm.pos[1], wz - cm.pos[2], yaw, -giro, 0, 1);
-            gl.uniformMatrix4fv(c2u(), false, mM); gl.uniform3f(progCena.u.uPintura, 0.5, 0.5, 0.5); usarMalha(w.s > 0 ? jog.roda : jog.rodaE);
+            gl.uniformMatrix4fv(c2u(), false, mM); gl.uniform3f(progCena.u.uPintura, 0.5, 0.5, 0.5); usarMalha(w.s > 0 ? o.roda : o.rodaE);
           }
           sombra(x, z, yaw, r.L, r.W);
-        } else {
-          // carro diferente do seu: esportivo do MESMO tamanho do seu carro
-          const ms = malhaDe('corrida', () => P3.corrida()), L = jog ? jog.info.L : 110;
-          desenharObjeto(ms.obj, x, 0, z, yaw, 0, 0, L / ms.L, f.cor3, !!f.freio);
-          sombra(x, z, yaw, L, ms.W * L / ms.L);
         }
         const X = x - cm.pos[0], Y = 46 - cm.pos[1], Z = z - cm.pos[2], m = mVP;
         const cw = m[3] * X + m[7] * Y + m[11] * Z + m[15];
@@ -12827,7 +12835,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     if (!m || m.i === online.id) return;
     let g = online.outros.get(m.i);
     if (!g) { g = { sp: m.sp, ln: m.ln, ps: m.ps || 0 }; online.outros.set(m.i, g); }
-    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, h: ['tarde', 'nublado', 'noite'].includes(m.h) ? m.h : null, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, k: String(m.k || ''), t: performance.now(), tv: m.tv || 0, L: m.L || null });
+    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, h: ['tarde', 'nublado', 'noite'].includes(m.h) ? m.h : null, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, k: MODELOS[m.k] ? m.k : 'astra', eq: Array.isArray(m.eq) ? m.eq : null, t: performance.now(), tv: m.tv || 0, L: m.L || null });
     // lista de carros do anfitrião que eu sigo
     if (online.tr && m.tr && m.i === online.tr.lider && Array.isArray(m.cob) && m.cob.includes(online.id)) {
       online.tr.snap = { seq: (online.tr.snap ? online.tr.snap.seq : 0) + 1, de: m.i, lista: m.tr, t: performance.now() };
@@ -13027,7 +13035,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       online.enviaT = agora;
       decidirLider(mc);
       const cc = garagem.carros[garagem.atual] || {};
-      const msg = { i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 0.8 * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual, tv: 1, L: TR_ON.lider || 0, h: store.get('drift_hora', 'tarde') };
+      const msg = { i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 0.8 * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual, eq: [cc.roda, cc.aro, cc.altura], tv: 1, L: TR_ON.lider || 0, h: store.get('drift_hora', 'tarde') };
       { const perto9 = []; for (const [id, g] of online.outros) if (agora - g.t < 2500 && Number.isFinite(g.sLoc) && Math.abs(g.sLoc - mc.s) < 6500) perto9.push({ id, s: g.sLoc }); if (perto9.length) msg.rc = montarSnap(perto9, true); }
       if (!TR_ON.lider && TR_ON.extras.length) { msg.tr = montarSnap(TR_ON.extras); msg.cob = TR_ON.extras.map((x) => x.id); }
       try { online.canal.enviar(msg); } catch (e) {}
@@ -13058,7 +13066,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       if (s === null) continue;
       const q = P.pts[Math.min(P.pts.length - 1, idxEm(P, s))];
       g.sLoc = s; g.latLoc = g.ln * q.w;
-      F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f, carro: g.k, v: g.v });
+      F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f, carro: g.k, eq: g.eq, v: g.v });
     }
     P3.fantasmas = F;
     // nomes em cima dos carros (posição na tela vem do render)
