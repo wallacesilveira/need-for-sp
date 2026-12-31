@@ -677,7 +677,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
 
   <section id="garagem" class="folha" aria-label="Garagem" hidden>
     <h2>Garagem</h2>
-    <p class="sub">Toque pra experimentar no carro. Só paga se comprar.</p>
+    <p class="sub">Escolha o carro e a cor. Só paga se comprar.</p>
     <div class="gar-vitrine">
       <button id="garAnt" class="gar-seta" type="button" aria-label="Carro anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <canvas id="garCanvas" aria-label="Carro escolhido, visto de lado"></canvas>
@@ -685,9 +685,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
     </div>
     <div class="gar-nome"><b id="garNome">Fiat Uno</b><small id="garPos"></small></div>
     <div class="gar-grupo"><span class="ajuste-rot">Cor<em>pintura nova R$ 300 · ponto verde: já é sua</em></span><div id="garCores" class="gar-cores"></div></div>
-    <div class="gar-grupo"><span class="ajuste-rot">Rodas</span><div id="garRodas" class="gar-chips"></div></div>
-    <div class="gar-grupo"><span class="ajuste-rot">Aro</span><div id="garAros" class="gar-chips"></div></div>
-    <div class="gar-grupo"><span class="ajuste-rot">Altura</span><div id="garAlturas" class="gar-chips"></div></div>
     <div class="folha-acoes">
       <button id="btGarPronto" class="bt-primario" type="button">Andar com esse</button>
       <button id="btGarOriginal" class="bt-texto" type="button">Deixar original</button>
@@ -1740,8 +1737,6 @@ function colideTrafego(TR, mc, agora) {
     ['Verde', '#2F7D4A'], ['Amarelo', '#F2C230'], ['Laranja', '#E8712A'], ['Rosa', '#FF3FA4']
   ];
   const RODAS = { prata: ['Prata', '#C8CDD5'], preta: ['Preta', '#1A1A1E'], cromada: ['Cromada', '#F4F6FA'], dourada: ['Dourada', '#C9A227'], branca: ['Branca', '#F0F0F0'] };
-  const AROS = [13, 14, 15, 16, 17, 18];
-  const ALTURAS = [['Original', 0], ['Rebaixado', 2.5], ['Rasteiro', 5], ['No chão', 7]];
   const MODELOS = {
     escada: {
       nome: 'Fiat Uno', real: 'Mille com escada de técnico', L: 80, W: 34.6, eixos: [-27, 27], bevel: 2, raio2d: 6,
@@ -1791,9 +1786,7 @@ function colideTrafego(TR, mc, agora) {
       const salvo = (g.carros && g.carros[id]) || {}, pd = MODELOS[id].padrao;
       carros[id] = {
         cor: ehCor(salvo.cor) && salvo.cor !== corAntiga[id] ? salvo.cor : pd.cor,
-        roda: RODAS[salvo.roda] ? salvo.roda : pd.roda,
-        aro: AROS.includes(salvo.aro) ? salvo.aro : pd.aro,
-        altura: ALTURAS.some((a) => a[1] === salvo.altura) ? salvo.altura : pd.altura
+        roda: pd.roda, aro: pd.aro, altura: pd.altura   // só a cor muda
       };
     }
     return { v: 3, atual: g.v === 3 && MODELOS[g.atual] ? g.atual : 'sapao', carros };
@@ -1804,9 +1797,10 @@ function colideTrafego(TR, mc, agora) {
   const PRECO_CARRO = { escada: 0, bolinha: 8000, voyage: 12000, astra: 18000, civic: 22000, sapao: 26000 };
   const PRECO_RODA = { prata: 600, preta: 900, branca: 1200, cromada: 2500, dourada: 4000 };
   const PRECO_ALTURA = { 0: 0, 2.5: 1500, 5: 3000, 7: 5000 }, PRECO_COR = 300, PRECO_TROCA = 100;
-  const precoDe = (tipo, v) => tipo === 'cor' ? PRECO_COR : tipo === 'roda' ? PRECO_RODA[v] || 0 : tipo === 'aro' ? 400 + 300 * (v - 13) : PRECO_ALTURA[v] || 0;
+  const precoDe = () => PRECO_COR;
+  const precoAntigo = (tipo, v) => tipo === 'cor' ? PRECO_COR : tipo === 'roda' ? PRECO_RODA[v] || 0 : tipo === 'aro' ? 400 + 300 * (v - 13) : PRECO_ALTURA[v] || 0;
   const reais = (n) => 'R$ ' + Math.floor(n).toLocaleString('pt-BR');
-  const CAMPOS = ['cor', 'roda', 'aro', 'altura'], normal = (v) => typeof v === 'string' ? v.toLowerCase() : v;
+  const CAMPOS = ['cor'], normal = (v) => typeof v === 'string' ? v.toLowerCase() : v;
   const carteira = (() => {
     const c = store.get('drift_carteira', null);
     if (c && c.v === 1 && c.carros) return c;
@@ -1820,6 +1814,15 @@ function colideTrafego(TR, mc, agora) {
   if (!Number.isFinite(carteira.grana)) carteira.grana = 0;
   if (!carteira.carros[garagem.atual]) garagem.atual = 'escada';
   const salvarCarteira = () => store.set('drift_carteira', carteira);
+  if (!carteira.semPecas) {   // rodas, aro e altura saíram do jogo: devolve o que foi pago (o que veio de graça na estreia do dinheiro não conta)
+    const velho = ['escada', 'sapao', 'bolinha', 'astra', 'voyage'].every((id) => (carteira.itens[id] || []).length >= 4);
+    for (const id of Object.keys(carteira.itens)) carteira.itens[id] = carteira.itens[id].filter((it, i) => {
+      const [k, v] = it.split(':'); if (k === 'cor') return true;
+      if (!(velho && i < 4)) carteira.grana += precoAntigo(k, k === 'roda' ? v : Number(v)) || 0;
+      return false;
+    });
+    carteira.semPecas = 1; salvarCarteira();
+  }
   const temItem = (id, k, v) => normal(MODELOS[id].padrao[k]) === normal(v) || (carteira.itens[id] || []).includes(k + ':' + normal(v));
   const faltando = (id, cc) => CAMPOS.filter((k) => !temItem(id, k, cc[k]));
   // missões: cada tipo tem 3 níveis. modo: soma (vale entre corridas), corrida (tem que ser numa só), max (atingir), seguido (zera se encostar)
@@ -10156,8 +10159,8 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     // carro de outro jogador do online (as peças vêm na mensagem; o que vier estranho vira o original do modelo)
     P3.giroOnline = {};
     function carroOnline(f) {
-      const id = MODELOS[f.carro] ? f.carro : 'astra', md = MODELOS[id], pd = md.padrao, e = f.eq || [];
-      const cc = { cor: '#E8E8E8', roda: RODAS_OK.includes(e[0]) ? e[0] : pd.roda, aro: [13, 14, 15, 16, 17, 18].includes(e[1]) ? e[1] : pd.aro, altura: [0, 2.5, 5, 7].includes(e[2]) ? e[2] : pd.altura };
+      const id = MODELOS[f.carro] ? f.carro : 'astra', md = MODELOS[id], pd = md.padrao;
+      const cc = { cor: '#E8E8E8', roda: pd.roda, aro: pd.aro, altura: pd.altura };
       const o = malhaDe('carro|' + id + '|online|' + cc.roda + '|' + cc.aro + '|' + cc.altura, () => {
         const fotos = P3.fotosCarro(id, () => { if (jog && jog.id === id) jog.id = null; for (const [k, m] of malhas) if (k.startsWith('carro|' + id)) { P3.apagar(gl, m.obj); if (m.roda) { P3.apagar(gl, m.roda); P3.apagar(gl, m.rodaE); } malhas.delete(k); } });
         return P3.carroPerfil(md, { id, L: 128 * md.L / 86, cc, extra: md.extra, rodasSeparadas: true, fotos });
@@ -10165,7 +10168,6 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       if (!o.roda) { o.roda = P3.subir(gl, P3.rodaMalha(o.info, 1)); o.rodaE = P3.subir(gl, P3.rodaMalha(o.info, -1)); }
       return o;
     }
-    const RODAS_OK = ['prata', 'preta', 'branca', 'cromada', 'dourada'];
     // carro do jogador
     let jog = null;
     function montarJogador() {
@@ -16593,20 +16595,6 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       return;
     }
   }
-  function chipsGaragem(idLista, ops, atual, escolher, campo) {
-    const el = $(idLista);
-    el.innerHTML = '';
-    for (const [v, nome, hex] of ops) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'gar-chip';
-      b.setAttribute('aria-pressed', String(v === atual));
-      if (hex) { const i = document.createElement('i'); i.style.background = hex; b.appendChild(i); }
-      b.appendChild(document.createTextNode(nome));
-      if (!temItem(garVer, campo, v)) { const em = document.createElement('em'); em.textContent = reais(precoDe(campo, v)); b.appendChild(em); }
-      b.addEventListener('click', () => { escolher(v); mudouGaragem(); });
-      el.appendChild(b);
-    }
-  }
   function montarGaragem() {
     if (!garProva) garProva = Object.assign({}, garagem.carros[garVer]);
     const m = MODELOS[garVer], cc = garProva;
@@ -16635,9 +16623,6 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
     inp.addEventListener('change', () => { if (ehCor(inp.value)) { cc.cor = inp.value; mudouGaragem(); } });
     livre.appendChild(inp);
     cores.appendChild(livre);
-    chipsGaragem('garRodas', Object.keys(RODAS).map((k) => [k, RODAS[k][0], RODAS[k][1]]), cc.roda, (v) => { cc.roda = v; }, 'roda');
-    chipsGaragem('garAros', AROS.map((a) => [a, 'Aro ' + a]), cc.aro, (v) => { cc.aro = v; }, 'aro');
-    chipsGaragem('garAlturas', ALTURAS.map(([nome, v]) => [v, nome]), cc.altura, (v) => { cc.altura = v; }, 'altura');
     botoesGaragem();
     desenharVitrine();
   }
