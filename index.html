@@ -16595,6 +16595,16 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       return;
     }
   }
+  // segredo: 15 toques seguidos no vermelho liberam o carro que está na vitrine (outra cor ou outro carro zera a conta)
+  const segredo = { id: null, n: 0 };
+  function segredoVermelho(hex) {
+    if (hex.toLowerCase() !== '#c8202e' || carteira.carros[garVer]) { segredo.n = 0; return; }
+    if (segredo.id !== garVer) { segredo.id = garVer; segredo.n = 0; }
+    if (++segredo.n < 15) return;
+    segredo.n = 0; carteira.carros[garVer] = 1;
+    if (!temItem(garVer, 'cor', hex)) (carteira.itens[garVer] || (carteira.itens[garVer] = [])).push('cor:' + normal(hex));   // já vem com a pintura vermelha
+    salvarCarteira(); som.fanfarra();
+  }
   function montarGaragem() {
     if (!garProva) garProva = Object.assign({}, garagem.carros[garVer]);
     const m = MODELOS[garVer], cc = garProva;
@@ -16610,7 +16620,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
       b.type = 'button'; b.className = 'gar-cor'; b.style.background = hex; b.title = nome;
       b.setAttribute('aria-label', nome); b.setAttribute('aria-pressed', String(sel));
       if (temItem(garVer, 'cor', hex)) { const o = document.createElement('i'); o.className = 'tem'; b.appendChild(o); }
-      b.addEventListener('click', () => { cc.cor = hex; mudouGaragem(); });
+      b.addEventListener('click', () => { cc.cor = hex; segredoVermelho(hex); mudouGaragem(); });
       cores.appendChild(b);
     }
     const livre = document.createElement('label');
@@ -16653,7 +16663,7 @@ body #hud.p3hud .cambio-h.ativo, body #hud.p3hud .emb-wrap.ativo { opacity: min(
   });
   function trocarVitrine(d) {
     const i = ORDEM_CARROS.indexOf(garVer);
-    garVer = ORDEM_CARROS[(i + d + ORDEM_CARROS.length) % ORDEM_CARROS.length]; garProva = null;
+    garVer = ORDEM_CARROS[(i + d + ORDEM_CARROS.length) % ORDEM_CARROS.length]; garProva = null; segredo.n = 0;
     montarGaragem();
   }
   function atualizarMenuCarro() { $('menuCarro').textContent = MODELOS[garagem.atual].nome; }
